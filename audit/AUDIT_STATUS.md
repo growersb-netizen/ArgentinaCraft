@@ -4,7 +4,7 @@ Fecha UTC: 2026-12-06. Rama de Claude: `ccr-131f7125-74va7n`. SHA auditado: `5f6
 
 ## Último ciclo
 
-Último SHA auditado: `6641461d15c2b4ad1b44a4f6d653c3c9d8d80070`, un commit por delante de la línea base. Los resultados de la línea base están abajo. La rama de Claude sigue siendo `ccr-131f7125-74va7n`.
+Último SHA auditado: `05661b3b7ff26dfcae7338f1e2a61aa1abe07db7`. Rama de Claude: `ccr-131f7125-74va7n`. El ciclo 3 documenta los cambios desde `6641461d15c2b4ad1b44a4f6d653c3c9d8d80070`.
 
 ## Dictamen
 
@@ -52,3 +52,16 @@ Se contrastaron las conclusiones con `REQUIREMENTS_MATRIX.md`, `PROJECT_STATE.md
 | AC-12 | P2 | `Main.php:654-696` y `Build/BuildTask.php:22-40` en `6641461`. Al inspeccionar el comando administrativo se observa que no hay guardia por mundo ni recuperación explícita de construcciones interrumpidas. | Ejecuciones concurrentes o interrupciones pueden dejar cambios parciales. Para el piloto, construir fuera de sesión jugable; proteger contra ejecución concurrente antes de habilitar reconstrucción operativa. | Abierto. Solo se probó reconstrucción secuencial. |
 
 Continuar desde `6641461d15c2b4ad1b44a4f6d653c3c9d8d80070`. El dictamen de lanzamiento se mantiene.
+
+
+## Ciclo 3 — SQLite, recompensas y portales
+
+SHA `05661b3b7ff26dfcae7338f1e2a61aa1abe07db7`. Pasaron las 26 comprobaciones unitarias, el empaquetado y el arranque real en localhost. El plugin anunció cinco portales y creó SQLite. Tras apagar limpiamente, el backup normal incluyó SQLite y la copia extraída devolvió `PRAGMA integrity_check = ok`. La whitelist siguió ausente del archivo. Se comprobó la geometría de pads con la suite PHP. Quedan pendientes el viaje real, la autenticación y el cliente físico de Noah. El smoke conserva terminaciones globales y borrado del runtime habitual, por lo que no se ejecutó. Se contrastaron los resultados con la sección SQLite y portales de la matriz.
+
+- **AC-03 P1, verificación parcial.** `Storage/Database.php::award` evita pagos repetidos por jugador y referencia, incluso tras reabrir SQLite. `Main.php::teleportToProvince` y `teleportToLandmark` siguen ignorando el resultado del teletransporte y pueden anunciar llegada y acreditar aunque el motor rechace el viaje. El sello y el pago de provincia también se escriben por separado. Condicionar efectos a una llegada exitosa y agrupar sello y pago de provincia en una transacción. Verificación de cancelación y fallo intermedio pendiente.
+- **AC-04 P1, mitigado parcialmente.** El progreso nuevo ya sale del JSON y se conservó tras reabrir la base en pruebas unitarias. Falta verificar recuperación ante corte y datos anteriores. **AC-13 P1, nuevo y abierto.** Al arrancar con una fixture previa en `runtime/plugins/ArgentinaCraft_Core/players/auditfixture.json` (75 monedas y un sello), la tabla `players` quedó vacía y no existe migración del formato previo en `Main.php::onEnable` ni `Storage/Database.php::migrate`. Antes de actualizar un servidor con progreso, migrar los registros con identidad verificada o documentar y verificar que el piloto parte de cero. Revalidación pendiente.
+- **AC-11 P1, mitigado parcialmente.** Los destinos se leen del layout, corrigiendo el desacople anterior por inspección. La llegada con cliente y la libertad de todos los puntos del mapa generado quedan pendientes en esta revisión.
+- **AC-01 P0 y AC-02 P1 siguen abiertos.** Sin cambio de whitelist en la configuración. La restauración SQLite con servidor detenido pasó, pero sigue faltando recuperar la lista de admisión y verificar consistencia de copias en operación.
+- **AC-05 P1 y AC-10 P1 siguen abiertos.** Los portales avanzaron a lógica con geometría probada. Faltan el circuito con jugador, NPC, misión, protección y aislamiento del smoke. Los demás hallazgos permanecen abiertos.
+
+Producción privada y V1.0 siguen sin aprobarse. Próxima comparación desde `05661b3b7ff26dfcae7338f1e2a61aa1abe07db7`.
