@@ -16,6 +16,11 @@
 - Además: reclamo por inactividad y tarjeta para registrarse (ver arriba).
 - Veredicto: Oracle **no es la vía de menor riesgo** para este proyecto hoy.
 
+## ScalaCube plan gratis — probado por Rodo el 2026-12-06 (capturas del panel)
+- El plan gratis **solo permite instalar "Official Bedrock Server"**. PocketMine y Nukkit figuran como **PREMIUM**, y la contraseña de FTP también es premium. [Seguro, visto en el panel]
+- Conclusión: **no sirve** para ArgentinaCraft (no se puede subir Axolotl-PM ni el plugin).
+- La IP asignada (88.198.230.53) parece de un datacenter alemán: inferencia, no confirmada. [Probable]
+
 ## Otras opciones (solo referencias de terceros, sin verificar en fuente oficial)
 - Planes gratuitos gestionados (Aternos, Minehut, FalixNodes, ScalaCube): los gestionados **no admiten un plugin propio** de PocketMine/Axolotl, así que no sirven para este proyecto.
 - Google Cloud e2-micro (free tier): no hallé fuentes; hay que verificar condiciones y región en la documentación de Google antes de contar con ello.

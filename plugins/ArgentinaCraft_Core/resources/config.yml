@@ -42,3 +42,7 @@ performance:
   max-entities-per-chunk: 10
   ticking-radius: 3
   save-interval: 300      # segundos entre guardado automático
+
+# Protección: en estos mundos cualquiera puede construir (en el resto solo admins)
+protection:
+  free-worlds: ["libre"]

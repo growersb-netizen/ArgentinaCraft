@@ -55,3 +55,14 @@
 | Recompensas "experience", "title", "stamp" de las misiones | ❌ se ignoran (el validador avisa) | |
 Cambios de contenido: ubicaciones de Buenos Aires por `landmark` (fuente única: layout.json); 2 logros que faltaban (lago_san_roque, vineyard_explorer, con 0 monedas: **valor a decidir**); condiciones agregadas a 7 logros.
 Economía: ya no se pagan monedas por teletransportarse; las pagan misiones y logros.
+
+## Actualización 2026-12-06 — Protección, menús, tienda, mundo libre
+| Requisito | Estado | Evidencia |
+|---|---|---|
+| Protección: nadie rompe/pone bloques ni tira ítems salvo admins (excepto mundo libre) | ✅ código; **sin prueba con cliente real** | revisión de código; el modo aventura del servidor refuerza |
+| Jugadores invulnerables; caer al vacío los devuelve al HUB | ✅ código; sin prueba con cliente | |
+| Mundo libre para construir (creativo, se crea solo si falta) + /libre | ✅ existe y carga; 🟡 sin prueba con cliente | smoke: el mundo existe |
+| Menú principal (/menu) y quioscos del HUB como formularios | 🟡 código; sin prueba con cliente | |
+| Tienda solo cosmética (4 artículos de economy.json), una compra por artículo, saldo atómico | ✅ lógica | tests/unit_test.php (compra, saldo, duplicado, reinicio) |
+| Quioscos con rótulos/hologramas | ❌ no hay (solo bloques de color) | |
+| NPCs como entidades | ❌ no implementado: se usan quioscos tocables. Evaluar entidades tras probar con cliente | |

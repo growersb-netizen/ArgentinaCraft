@@ -12,7 +12,7 @@ use PDO;
  */
 final class Database {
 
-    private const SCHEMA_VERSION = 2;
+    private const SCHEMA_VERSION = 3;
 
     private PDO $pdo;
 
@@ -87,6 +87,18 @@ final class Database {
                 PRIMARY KEY (xuid, quest_id, step_id)
             )");
             $this->pdo->exec("INSERT OR REPLACE INTO meta (k, v) VALUES ('schema_version', '2')");
+            $this->pdo->commit();
+        }
+        if ($current < 3) {
+            $this->pdo->beginTransaction();
+            $this->pdo->exec("CREATE TABLE purchases (
+                xuid TEXT NOT NULL REFERENCES players(xuid),
+                item_id TEXT NOT NULL,
+                cost INTEGER NOT NULL,
+                ts INTEGER NOT NULL,
+                PRIMARY KEY (xuid, item_id)
+            )");
+            $this->pdo->exec("INSERT OR REPLACE INTO meta (k, v) VALUES ('schema_version', '3')");
             $this->pdo->commit();
         }
     }
@@ -214,6 +226,44 @@ final class Database {
         $q = $this->pdo->prepare("SELECT meters FROM walk WHERE xuid=? AND quest_id=? AND step_id=?");
         $q->execute([$xuid, $quest, $step]);
         return (float) $q->fetchColumn();
+    }
+
+    /**
+     * Compra un artículo (uno por jugador). Atómico: saldo, compra y libro mayor cambian juntos.
+     * @return string "ok" | "pobre" (no alcanzan las monedas) | "ya_lo_tiene" | "sin_jugador" | "precio_invalido"
+     */
+    public function buy(string $xuid, string $itemId, int $cost): string {
+        if ($cost <= 0) {
+            return "precio_invalido";
+        }
+        if (!$this->has($xuid)) {
+            return "sin_jugador";
+        }
+        $this->pdo->beginTransaction();
+        try {
+            if ($this->owns($xuid, $itemId)) {
+                $this->pdo->rollBack();
+                return "ya_lo_tiene";
+            }
+            if ($this->coins($xuid) < $cost) {
+                $this->pdo->rollBack();
+                return "pobre";
+            }
+            $this->pdo->prepare("INSERT INTO purchases (xuid, item_id, cost, ts) VALUES (?,?,?,?)")->execute([$xuid, $itemId, $cost, time()]);
+            $this->pdo->prepare("UPDATE players SET coins = coins - ? WHERE xuid=?")->execute([$cost, $xuid]);
+            $this->pdo->prepare("INSERT INTO ledger (xuid, delta, reason, ref, ts) VALUES (?,?,?,?,?)")->execute([$xuid, -$cost, "compra " . $itemId, "buy:" . $itemId, time()]);
+            $this->pdo->commit();
+            return "ok";
+        } catch (\Throwable $e) {
+            $this->pdo->rollBack();
+            throw $e;
+        }
+    }
+
+    public function owns(string $xuid, string $itemId): bool {
+        $st = $this->pdo->prepare("SELECT 1 FROM purchases WHERE xuid=? AND item_id=?");
+        $st->execute([$xuid, $itemId]);
+        return $st->fetchColumn() !== false;
     }
 
     public function close(): void {

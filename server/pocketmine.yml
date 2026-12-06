@@ -31,3 +31,6 @@ worlds:
   mendoza:
     generator: flat
     seed: "Mendoza2024"
+  libre:
+    generator: flat
+    seed: "Libre2024"

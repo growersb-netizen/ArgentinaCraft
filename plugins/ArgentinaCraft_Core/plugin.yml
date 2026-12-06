@@ -40,6 +40,18 @@ commands:
     description: "Ver tus misiones"
     usage: "/misiones"
     permission: argentinacraft.quests
+  menu:
+    description: "Abrir el menú principal"
+    usage: "/menu"
+    permission: argentinacraft.menu
+  tienda:
+    description: "Abrir la tienda"
+    usage: "/tienda"
+    permission: argentinacraft.economy
+  libre:
+    description: "Ir al mundo libre (construir)"
+    usage: "/libre"
+    permission: argentinacraft.free
   acinfo:
     description: "Información del servidor ArgentinaCraft"
     usage: "/acinfo"
@@ -75,6 +87,12 @@ permissions:
     default: true
   argentinacraft.quests:
     description: "Ver misiones"
+    default: true
+  argentinacraft.menu:
+    description: "Menú"
+    default: true
+  argentinacraft.free:
+    description: "Mundo libre"
     default: true
   argentinacraft.info:
     description: "Info del servidor"

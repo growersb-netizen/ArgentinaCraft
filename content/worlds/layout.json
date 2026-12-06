@@ -140,5 +140,12 @@
         "radius": 4
       }
     }
+  },
+  "libre": {
+    "spawn": [
+      0,
+      0
+    ],
+    "_comment": "Mundo libre: construcción permitida para todos (zona de Noah). Sin construcciones propias."
   }
 }

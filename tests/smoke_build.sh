@@ -37,6 +37,8 @@ clean | grep -q "Construcción de hub lista" || { echo "  FALLA: hub no se const
 clean | grep -q "Construcción de buenos_aires lista" || { echo "  FALLA: buenos_aires no se construyó"; FAIL=1; }
 clean | grep -q "ArgentinaCraft Core listo" || { echo "  FALLA: el plugin no arrancó"; FAIL=1; }
 clean | grep -q "errores de contenido: 0" || { echo "  FALLA: el contenido tiene errores de validación o no cargó"; FAIL=1; }
+clean | grep -q "Tienda: 4 artículos" && echo "  OK   tienda cargada" || { echo "  FALLA: tienda no cargó"; FAIL=1; }
+cmd "acprobe libre 0 3 0"; [ "$(clean | grep -c 'Command output | block=')" -gt 0 ] && echo "  OK   mundo libre existe" || { echo "  FALLA: mundo libre no existe"; FAIL=1; }
 clean | grep -q "Misiones: " && echo "  OK   misiones cargadas: $(clean | grep 'Misiones: ' | tail -1 | sed 's/.*Misiones: //')"
 [ -s "$RT/plugins/ArgentinaCraft_Core/argentinacraft.sqlite" ] && echo "  OK   base SQLite creada" || { echo "  FALLA: no se creó la base SQLite"; FAIL=1; }
 echo "Tras construir:"; checks

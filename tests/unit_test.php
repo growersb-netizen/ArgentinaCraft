@@ -39,6 +39,19 @@ check("persiste tras reiniciar: sellos", $db->stamps("2535400000000001") === ["c
 check("persiste: no re-paga tras reinicio", $db->award("2535400000000001", 25, "visita", "province:cordoba") === false);
 $db->touchPlayer("2535400000000002", "Otro");
 check("identidad por ID, no por nombre", $db->coins("2535400000000002") === 0);
+// ---- Tienda
+$u = "2535400000000003"; $db->touchPlayer($u, "Comprador");
+check("sin monedas no compra", $db->buy($u, "tourist_hat", 100) === "pobre" && $db->coins($u) === 0);
+$db->award($u, 150, "x", "seed");
+check("compra con saldo suficiente", $db->buy($u, "tourist_hat", 100) === "ok" && $db->coins($u) === 50);
+check("no se compra dos veces el mismo artículo", $db->buy($u, "tourist_hat", 100) === "ya_lo_tiene" && $db->coins($u) === 50);
+check("saldo nunca negativo", $db->buy($u, "tango_cape", 500) === "pobre" && $db->coins($u) === 50);
+check("owns() refleja la compra", $db->owns($u, "tourist_hat") && !$db->owns($u, "tango_cape"));
+check("jugador inexistente no compra", $db->buy("999", "tourist_hat", 100) === "sin_jugador");
+check("precio inválido rechazado", $db->buy($u, "x", 0) === "precio_invalido" && $db->buy($u, "x", -5) === "precio_invalido");
+$db->close();
+$db = new Database($f);
+check("compras persisten tras reiniciar", $db->owns($u, "tourist_hat") && $db->coins($u) === 50);
 $db->close();
 foreach ([$f, $f . "-wal", $f . "-shm"] as $x) { @unlink($x); }
 
