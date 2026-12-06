@@ -15,7 +15,7 @@ run "mkdir -p $DEST/runtime/bin"
 if [ ! -x "$DEST/runtime/bin/php7/bin/php" ]; then
   run "curl -fsSL -o /tmp/php.tgz '$PHP_BIN_URL'"
   run "[ \"\$(sha256sum /tmp/php.tgz | cut -d' ' -f1)\" = '$PHP_BIN_SHA256' ] || { echo 'Hash de PHP distinto: aborto' >&2; exit 1; }"
-  run "tar -xzf /tmp/php.tgz -C $DEST/runtime/bin && rm -f /tmp/php.tgz"
+  run "tar -xzf /tmp/php.tgz -C $DEST/runtime && rm -f /tmp/php.tgz"
 fi
 run "chown -R argentinacraft:argentinacraft $DEST"
 run "su -s /bin/bash argentinacraft -c '$DEST/scripts/build-plugin.sh && $DEST/scripts/install.sh'"
