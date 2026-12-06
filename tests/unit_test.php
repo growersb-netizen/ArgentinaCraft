@@ -58,7 +58,7 @@ foreach ([$f, $f . "-wal", $f . "-shm"] as $x) { @unlink($x); }
 // ---- Portales (misma fuente que el constructor del mundo)
 $layout = json_decode(file_get_contents($root . "/content/worlds/layout.json"), true);
 $pm = new PortalManager($layout);
-check("5 portales (4 HUB + 1 vuelta)", $pm->count() === 5);
+check("8 portales (4 HUB + 4 de vuelta)", $pm->count() === 8);
 $gy = 3;
 check("pad de Buenos Aires detectado", ($pm->portalAt("hub", 0.5, 4.0, -18.5, $gy)["dest"] ?? "") === "buenos_aires");
 check("borde del pad (2 bloques) detectado", ($pm->portalAt("hub", 2.9, 4.0, -16.1, $gy)["dest"] ?? "") === "buenos_aires");
@@ -67,10 +67,12 @@ check("volando alto sobre el pad no dispara", $pm->portalAt("hub", 0.5, 12.0, -1
 check("spawn del HUB no es portal", $pm->portalAt("hub", 0.5, 4.0, 10.5, $gy) === null);
 check("pad de vuelta en Buenos Aires -> hub", ($pm->portalAt("buenos_aires", 0.5, 4.0, 14.5, $gy)["dest"] ?? "") === "hub");
 check("mismo lugar en otro mundo no dispara", $pm->portalAt("cordoba", 0.5, 4.0, -18.5, $gy) === null);
-check("Córdoba aún no construida", $pm->isBuilt("cordoba") === false);
-check("HUB y Buenos Aires construidos", $pm->isBuilt("hub") && $pm->isBuilt("buenos_aires"));
+$sinCba = $layout; unset($sinCba["cordoba"]);
+check("un mundo fuera del layout figura como no construido", (new PortalManager($sinCba))->isBuilt("cordoba") === false);
+check("todos los mundos del layout figuran construidos", $pm->isBuilt("hub") && $pm->isBuilt("buenos_aires") && $pm->isBuilt("cordoba") && $pm->isBuilt("mendoza") && $pm->isBuilt("misiones"));
+check("pad de vuelta en Misiones -> hub", ($pm->portalAt("misiones", 0.5, 4.0, 14.5, $gy)["dest"] ?? "") === "hub");
 // El spawn de cada mundo debe quedar fuera de cualquier pad (si no, rebotaría)
-foreach (["hub", "buenos_aires"] as $w) {
+foreach (["hub", "buenos_aires", "cordoba", "mendoza", "misiones"] as $w) {
     [$sx, $sz] = $layout[$w]["spawn"];
     check("spawn de $w fuera de pads", $pm->portalAt($w, $sx + 0.5, 4.0, $sz + 0.5, $gy) === null);
 }
