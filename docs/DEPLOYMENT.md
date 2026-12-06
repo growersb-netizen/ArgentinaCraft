@@ -10,10 +10,11 @@ Estado: **ningún despliegue real verificado todavía.** Lo que sigue describe l
 
 ## Camino A: VPS Linux (control total) — recomendado como respaldo
 1. Ubuntu x86_64 cerca de Argentina (ej. São Paulo). Costo de referencia ~US$7,50/mes (dato a reconfirmar al contratar).
-2. `git clone` del repo y `scripts/install.sh` (descarga motor y PHP y verifica hashes).
-3. `scripts/build-plugin.sh`, instalar `deployment/systemd/argentinacraft.service`, `systemctl enable --now argentinacraft` (sin probar en host real).
-4. Abrir UDP 19132 en el firewall del proveedor y en `ufw`.
-5. `scripts/healthcheck.sh` y programar `scripts/backup.sh` (cron).
+2. `git clone` del repo y `sudo scripts/provision.sh` (usuario de servicio, PHP con hash verificado, plugin, systemd, ufw, cron de backup). Probar antes con `DRY_RUN=1`: solo la simulación se corrió; **la ejecución real no se probó**.
+3. Abrir UDP 19132 en el firewall del panel del proveedor.
+4. `scripts/healthcheck.sh`.
+
+Nota: MineHost (plan "Bedrock 6gb") corre Bedrock Dedicated Server oficial; no ejecuta Axolotl-PM, por eso no sirve para este proyecto.
 
 ## Camino B: panel Pterodactyl (ej. MineHost)
 Solo sirve si el panel permite ejecutar un `.phar` propio (hay que mirar Startup y Files). Si el plan solo corre Bedrock oficial, **no sirve**: nuestro plugin es PHP.
