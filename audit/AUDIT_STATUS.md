@@ -4,7 +4,7 @@ Fecha UTC: 2026-12-06. Rama de Claude: `ccr-131f7125-74va7n`. SHA auditado: `5f6
 
 ## Último ciclo
 
-Último SHA auditado: `05661b3b7ff26dfcae7338f1e2a61aa1abe07db7`. Rama de Claude: `ccr-131f7125-74va7n`. El ciclo 3 documenta los cambios desde `6641461d15c2b4ad1b44a4f6d653c3c9d8d80070`.
+Último SHA auditado: `d63534229f40aad0e07754149a2cbd9cb3626be6`. Rama de Claude: `ccr-131f7125-74va7n`. El ciclo 4 compara ocho commits desde `05661b3b7ff26dfcae7338f1e2a61aa1abe07db7`.
 
 ## Dictamen
 
@@ -65,3 +65,18 @@ SHA `05661b3b7ff26dfcae7338f1e2a61aa1abe07db7`. Pasaron las 26 comprobaciones un
 - **AC-05 P1 y AC-10 P1 siguen abiertos.** Los portales avanzaron a lógica con geometría probada. Faltan el circuito con jugador, NPC, misión, protección y aislamiento del smoke. Los demás hallazgos permanecen abiertos.
 
 Producción privada y V1.0 siguen sin aprobarse. Próxima comparación desde `05661b3b7ff26dfcae7338f1e2a61aa1abe07db7`.
+
+
+## Ciclo 4 — Misiones, mundos, protección y despliegue
+
+SHA `d63534229f40aad0e07754149a2cbd9cb3626be6`. Contrastado con las actualizaciones de `REQUIREMENTS_MATRIX.md`. Pasaron **39 comprobaciones unitarias y 46 de misiones**, el build del PHAR y la creación del ZIP de panel con un puerto de prueba. En runtime aislado Linux AMD64, en localhost y puerto UDP efímero, arrancó el motor, se construyeron automáticamente los cinco mundos turísticos y apareció el mundo libre. Tras apagado limpio y segundo arranque, los seis mundos siguieron presentes y no se repitió la construcción. Se usó un controlador que solo detuvo su proceso. La simulación del provisionador terminó; la ejecución real como root, systemd, reglas de red y el panel no se probaron.
+
+- **AC-01 P0, abierto y confirmado por inspección.** `server/server.properties:7` sigue desactivando la whitelist. `scripts/provision.sh` abre UDP y `scripts/make-bundle.sh` conserva esa configuración en el ZIP. Corregir los dos caminos y probar admisión de una cuenta autorizada y rechazo de otra.
+- **AC-06 P1, persiste en el camino recomendado.** `scripts/provision.sh:15-21` extrae el tar en `runtime/bin`, pero el archivo comienza en `bin/php7`, por lo que deja `runtime/bin/bin/php7/bin/php`. `scripts/start.sh:7` busca `runtime/bin/php7/bin/php`. Además, el provisionador invoca `build-plugin.sh` por medio de `su` sin añadir el PHP recién instalado a PATH. En un VPS limpio, la construcción o el arranque puede fallar. Verifiqué el prefijo con `tar -tzf` y comparé ambas rutas. El arranque aislado pasó al extraer en `runtime/` y usar explícitamente el PHP provisto. Corregir extracción y selección de binario y validar instalación limpia. Estado abierto.
+- **AC-14 P1, nuevo.** `Main.php:708-723` decide si reconstruir exclusivamente por marcas `built:` de SQLite. Si SQLite y mundos provienen de respaldos diferentes, conservar la marca de un mundo perdido puede dejar un mundo plano recién creado sin reconstrucción. Evidencia estática. Comprobar correspondencia entre la marca y el mundo real con un flujo explícito de recuperación y verificarlo en una copia. Abierto, sin prueba de restauración desalineada.
+- **AC-05 P1, avance verificado.** Se probaron lógica de misiones y logros, generación de todos los mundos y presencia del mundo libre. La matriz confirma que faltan NPC como entidad y que protección, formularios y portales requieren prueba con cliente. El circuito inicial sigue abierto.
+- **AC-03 P1, pago por teletransporte retirado.** Se elimina el pago directo de viajes. La ruta que añade sellos aún no condiciona el progreso al éxito de `teleport()`. Las suites sí verifican lógica de recompensas, compras y persistencia de misiones. Se mantiene abierto hasta probar la visita y el sello en el flujo real.
+- **AC-07 P1, mejora parcial.** El nuevo CI ejecuta suites de comportamiento. La auditoría ejecutó localmente los mismos comandos. Sigue pendiente vincular la validación del candidato con el workflow que publica releases y exigir arranque y carga del plugin en ese flujo.
+- **AC-02, AC-10 y AC-13 abiertos.** El backup no cambió. Se agregó un segundo smoke que conserva terminaciones globales y borra mundos y SQLite del runtime habitual. No vi una migración JSON en el diff. AC-04, AC-08, AC-09, AC-11 y AC-12 se mantienen en seguimiento. AC-08 mejora por la incorporación del healthcheck RakNet; las referencias de descarga siguen siendo móviles.
+
+Producción privada y V1.0 siguen sin aprobarse. La conexión desde el dispositivo físico de Noah sigue pendiente. Próxima comparación desde `d63534229f40aad0e07754149a2cbd9cb3626be6`.
