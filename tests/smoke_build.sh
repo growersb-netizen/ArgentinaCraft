@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Prueba de humo: arranca el servidor real, construye HUB y Buenos Aires, verifica bloques clave
+# y comprueba que sobreviven a un reinicio. DESTRUCTIVA para runtime/worlds/{hub,buenos_aires} (se regeneran).
+# Uso: AC_SMOKE_RESET=1 bash tests/smoke_build.sh
+set -uo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"; RT="$ROOT/runtime"; T="$(mktemp -d)"
+[ "${AC_SMOKE_RESET:-0}" = "1" ] || { echo "Seteá AC_SMOKE_RESET=1 (borra runtime/worlds/hub y buenos_aires)"; exit 2; }
+FAIL=0
+start() { pkill -f PocketMine-MP.phar 2>/dev/null; pkill -f "sleep 3000" 2>/dev/null; sleep 1
+  rm -f "$T/in"; mkfifo "$T/in"; setsid nohup sleep 3000 > "$T/in" 2>/dev/null &
+  setsid nohup bash "$ROOT/scripts/start.sh" < "$T/in" > "$T/log" 2>&1 & sleep 10; }
+cmd() { timeout 5 bash -c "echo '$*' > $T/in"; sleep "${2:-0.7}"; }
+stop() { timeout 5 bash -c "echo stop > $T/in"; sleep 6; pkill -f "sleep 3000" 2>/dev/null; }
+clean() { sed 's/\x1b\[[0-9;]*m//g' "$T/log"; }
+# expect <mundo> <x> <y> <z> <nombre de bloque>
+expect() { cmd "acprobe $1 $2 $3 $4"; local got; got=$(clean | grep "Command output | block=" | tail -1 | sed 's/.*block=//')
+  if [ "$got" = "$5" ]; then echo "  OK   $1 $2,$3,$4 = $got"; else echo "  FALLA $1 $2,$3,$4: esperado '$5', obtenido '$got'"; FAIL=1; fi; }
+checks() {
+  expect hub 0 4 0 "Iron Bars";        expect hub 0 3 -18 "Sea Lantern"; expect hub 0 4 -18 "Air"
+  expect hub -14 3 -14 "Wool";         expect hub 30 3 0 "Grass"
+  expect buenos_aires 0 46 96 "Sea Lantern"; expect buenos_aires 0 4 -18 "Air"
+  expect buenos_aires 108 5 55 "Concrete";   expect buenos_aires -70 3 30 "Stone Bricks"
+}
+rm -rf "$RT/worlds/hub" "$RT/worlds/buenos_aires"
+start
+cmd "acbuild hub" 15; cmd "acbuild buenos_aires" 30
+clean | grep -q "Construcción de hub lista" || { echo "  FALLA: hub no se construyó"; FAIL=1; }
+clean | grep -q "Construcción de buenos_aires lista" || { echo "  FALLA: buenos_aires no se construyó"; FAIL=1; }
+echo "Tras construir:"; checks
+stop; start
+echo "Tras reiniciar (persistencia):"; checks
+stop; rm -rf "$T"
+[ $FAIL -eq 0 ] && echo "SMOKE OK" || { echo "SMOKE FALLÓ"; exit 1; }

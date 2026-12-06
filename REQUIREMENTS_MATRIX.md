@@ -10,8 +10,12 @@
 | Persistencia SQLite | no | no | ❌ |
 | Anti-farmeo monedas | no (bug vigente en Main.php) | no | ❌ |
 | Cooldowns / autosave | no | no | ❌ |
-| Mundos (hub + 4 provincias) | se crean y cargan vacíos (flat) | carga verificada | 🟡 sin construcciones |
-| Portales / carteles | stub vacío | no | ❌ |
+| HUB construido (plaza, bandera, cartel, 4 portales, 4 quioscos) | Build/HubBlueprint + layout.json | tests/smoke_build.sh (18 checks, incluye reinicio) | ✅ construido; ❌ sin NPCs ni teletransporte por pad |
+| Buenos Aires (Plaza de Mayo, Casa Rosada, Av. 9 de Julio, Obelisco, Caminito, La Bombonera) | Build/BuenosAiresBlueprint | tests/smoke_build.sh | ✅ construido; ❌ sin NPCs/misiones |
+| Córdoba, Misiones, Mendoza | no | no | ❌ vacíos |
+| Recorribilidad sin quedar atrapado | spawns sobre suelo | solo verificación de suelo en spawns | 🟡 falta recorrido real con cliente |
+| Portales físicos | arcos + pads construidos | verificados bloques | 🟡 el teletransporte por pad aún no existe |
+| Carteles con nombre de provincia | no (fuente sin letras) | no | ❌ |
 | Pasaporte | texto en chat | no | 🟡 parcial |
 | NPCs | solo JSON | no | ❌ |
 | Quests | solo JSON | no | ❌ |

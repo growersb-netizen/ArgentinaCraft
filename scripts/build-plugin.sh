@@ -9,5 +9,8 @@ $p = new Phar($argv[2]); $p->startBuffering();
 foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($argv[1], FilesystemIterator::SKIP_DOTS)) as $f) {
   $p->addFile($f->getPathname(), substr($f->getPathname(), strlen($argv[1]) + 1));
 }
-$p->stopBuffering();' "$SRC" "$OUT/ArgentinaCraft_Core-$VER.phar"
+foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($argv[3], FilesystemIterator::SKIP_DOTS)) as $f) {
+  $p->addFile($f->getPathname(), "resources/content/" . substr($f->getPathname(), strlen($argv[3]) + 1));
+}
+$p->stopBuffering();' "$SRC" "$OUT/ArgentinaCraft_Core-$VER.phar" "$ROOT/content"
 echo "[build] $OUT/ArgentinaCraft_Core-$VER.phar"

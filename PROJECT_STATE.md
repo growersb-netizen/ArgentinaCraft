@@ -14,6 +14,11 @@
 - Ping RakNet local: MOTD correcto, MC 1.26.60, protocolo 2225.
 - Bugs hallados y corregidos: `enable-ipv6` rompía el arranque sin IPv6; php.ini con opcache inexistente.
 
+## Construcción procedural (2026-12-06)
+- `/acbuild <hub|buenos_aires>` construye por lotes (HUB 6.706 bloques, BA 49.223; <1 s) leyendo `content/worlds/layout.json`; `/acprobe` verifica bloques.
+- `tests/smoke_build.sh`: arranque real + construcción + reinicio, 18 verificaciones OK.
+- Hosting: ver docs/HOSTING.md (Oracle sigue gratis pero A1 bajó a 2 OCPU/12 GB y hay reclamo por inactividad).
+
 ## NO hecho (ver REQUIREMENTS_MATRIX.md)
 Arranque del motor, mundos, SQLite, anti-farmeo, quests, NPCs, portales, tienda, logros reales, protección, CI de tests, despliegue en servidor.
 

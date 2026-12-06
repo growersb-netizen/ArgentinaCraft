@@ -33,6 +33,10 @@ use pocketmine\command\CommandSender;
 use pocketmine\player\Player;
 use pocketmine\utils\TextFormat as TF;
 use pocketmine\world\Position;
+use pocketmine\math\Vector3;
+use ArgentinaCraft\Core\Build\BuildRunner;
+use ArgentinaCraft\Core\Build\HubBlueprint;
+use ArgentinaCraft\Core\Build\BuenosAiresBlueprint;
 
 class Main extends PluginBase implements Listener {
 
@@ -213,6 +217,14 @@ class Main extends PluginBase implements Listener {
     // =========================================================
 
     public function onCommand(CommandSender $sender, Command $command, string $label, array $args): bool {
+        // Comandos de administración: funcionan también desde consola
+        if ($command->getName() === "acbuild") {
+            return $this->cmdBuild($sender, $args);
+        }
+        if ($command->getName() === "acprobe") {
+            return $this->cmdProbe($sender, $args);
+        }
+
         if (!($sender instanceof Player)) {
             $sender->sendMessage(TF::RED . "Este comando solo puede usarse en el juego.");
             return true;
@@ -625,5 +637,84 @@ class Main extends PluginBase implements Listener {
         foreach (array_keys($this->playerData) as $name) {
             $this->savePlayerData($name);
         }
+    }
+
+    // =========================================================
+    // ADMIN: CONSTRUCCIÓN PROCEDURAL (fuente: content/worlds/layout.json)
+    // =========================================================
+
+    /** @return array<string,mixed>|null */
+    private function loadLayout(): ?array {
+        $res = $this->getResource("content/worlds/layout.json");
+        if ($res === null) {
+            return null;
+        }
+        $json = stream_get_contents($res);
+        fclose($res);
+        $data = is_string($json) ? json_decode($json, true) : null;
+        return is_array($data) ? $data : null;
+    }
+
+    private function cmdBuild(CommandSender $sender, array $args): bool {
+        $name = strtolower($args[0] ?? "");
+        $layout = $this->loadLayout();
+        if ($layout === null) {
+            $sender->sendMessage(TF::RED . "No se pudo leer content/worlds/layout.json (¿PHAR sin content?).");
+            return true;
+        }
+        $world = $this->getServer()->getWorldManager()->getWorldByName($name);
+        if (!isset($layout[$name]) || !is_array($layout[$name]) || $world === null || !in_array($name, ["hub", "buenos_aires"], true)) {
+            $sender->sendMessage(TF::YELLOW . "Uso: /acbuild <hub|buenos_aires>");
+            return true;
+        }
+
+        $groundY = 0;
+        if ($name === "hub") {
+            $bounds  = HubBlueprint::bounds();
+            $factory = function (int $gy) use ($layout, &$groundY): \Generator {
+                $groundY = $gy;
+                return HubBlueprint::ops($gy, $layout["hub"]);
+            };
+        } else {
+            $bounds  = BuenosAiresBlueprint::bounds();
+            $factory = function (int $gy) use ($layout, &$groundY): \Generator {
+                $groundY = $gy;
+                return BuenosAiresBlueprint::ops($gy, $layout["buenos_aires"]);
+            };
+        }
+
+        $sender->sendMessage(TF::YELLOW . "Construyendo " . $name . "... (por lotes, el servidor sigue activo)");
+        $this->getLogger()->info("Construcción iniciada: " . $name);
+        $log = $this->getLogger();
+        BuildRunner::start($this, $world, $bounds, $factory, function (bool $ok, string $msg) use ($sender, $name, $layout, $world, &$groundY, $log): void {
+            if (!$ok) {
+                $log->error("Construcción de " . $name . " falló: " . $msg);
+                $sender->sendMessage(TF::RED . "Falló la construcción de " . $name . ": " . $msg);
+                return;
+            }
+            [$sx, $sz] = $layout[$name]["spawn"];
+            $world->setSpawnLocation(new Vector3((int)$sx, $groundY + 1, (int)$sz));
+            $world->save(true);
+            $log->info("Construcción de " . $name . " lista (" . $msg . "), suelo y=" . $groundY);
+            $sender->sendMessage(TF::GREEN . "Listo " . $name . ": " . $msg . ".");
+        });
+        return true;
+    }
+
+    private function cmdProbe(CommandSender $sender, array $args): bool {
+        // /acprobe <mundo> <x> <y> <z>  → nombre del bloque ; /acprobe <mundo> <x> <z> → altura del bloque más alto
+        $world = isset($args[0]) ? $this->getServer()->getWorldManager()->getWorldByName($args[0]) : null;
+        if ($world === null || (count($args) !== 3 && count($args) !== 4)) {
+            $sender->sendMessage(TF::YELLOW . "Uso: /acprobe <mundo> <x> <y> <z>  o  /acprobe <mundo> <x> <z>");
+            return true;
+        }
+        if (count($args) === 3) {
+            $world->loadChunk((int)$args[1] >> 4, (int)$args[2] >> 4);
+            $sender->sendMessage("top y=" . var_export($world->getHighestBlockAt((int)$args[1], (int)$args[2]), true));
+            return true;
+        }
+        $world->loadChunk((int)$args[1] >> 4, (int)$args[3] >> 4);
+        $sender->sendMessage("block=" . $world->getBlockAt((int)$args[1], (int)$args[2], (int)$args[3])->getName());
+        return true;
     }
 }

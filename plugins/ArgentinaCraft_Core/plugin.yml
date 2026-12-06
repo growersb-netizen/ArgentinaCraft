@@ -41,6 +41,15 @@ commands:
     usage: "/acinfo"
     permission: argentinacraft.info
 
+  acbuild:
+    description: "Construye un mundo (HUB o provincia) de forma procedural"
+    usage: "/acbuild <hub|buenos_aires>"
+    permission: argentinacraft.admin
+  acprobe:
+    description: "Consulta un bloque (verificación de construcciones)"
+    usage: "/acprobe <mundo> <x> <y> <z>"
+    permission: argentinacraft.admin
+
 permissions:
   argentinacraft.teleport.hub:
     description: "Teleport al HUB"
