@@ -15,17 +15,27 @@ clean() { sed 's/\x1b\[[0-9;]*m//g' "$T/log"; }
 # expect <mundo> <x> <y> <z> <nombre de bloque>
 expect() { cmd "acprobe $1 $2 $3 $4"; local got; got=$(clean | grep "Command output | block=" | tail -1 | sed 's/.*block=//')
   if [ "$got" = "$5" ]; then echo "  OK   $1 $2,$3,$4 = $got"; else echo "  FALLA $1 $2,$3,$4: esperado '$5', obtenido '$got'"; FAIL=1; fi; }
+# solid <mundo> <x> <y> <z>: el bloque NO es aire
+solid() { cmd "acprobe $1 $2 $3 $4"; local got; got=$(clean | grep "Command output | block=" | tail -1 | sed 's/.*block=//')
+  if [ -n "$got" ] && [ "$got" != "Air" ]; then echo "  OK   $1 $2,$3,$4 sólido ($got)"; else echo "  FALLA $1 $2,$3,$4: debía ser sólido, obtenido '$got'"; FAIL=1; fi; }
+# standable <mundo> <x> <z>: se puede aparecer ahí (suelo sólido en y=3, aire en y=4 y y=5)
+standable() { solid "$1" "$2" 3 "$3"; expect "$1" "$2" 4 "$3" Air; expect "$1" "$2" 5 "$3" Air; }
 checks() {
   expect hub 0 4 0 "Iron Bars";        expect hub 0 3 -18 "Sea Lantern"; expect hub 0 4 -18 "Air"
   expect hub -14 3 -14 "Wool";         expect hub 30 3 0 "Grass"
   expect buenos_aires 0 46 96 "Sea Lantern"; expect buenos_aires 0 4 -18 "Air"
   expect buenos_aires 108 5 55 "Concrete";   expect buenos_aires -70 3 30 "Stone Bricks"
+  # puntos de llegada: spawns y landmarks (visit de layout.json)
+  standable hub 0 10; standable buenos_aires 0 8; standable buenos_aires 0 8; standable buenos_aires 0 -14
+  standable buenos_aires 0 90; standable buenos_aires -70 40; standable buenos_aires 85 55
 }
 rm -rf "$RT/worlds/hub" "$RT/worlds/buenos_aires"
 start
 cmd "acbuild hub" 15; cmd "acbuild buenos_aires" 30
 clean | grep -q "Construcción de hub lista" || { echo "  FALLA: hub no se construyó"; FAIL=1; }
 clean | grep -q "Construcción de buenos_aires lista" || { echo "  FALLA: buenos_aires no se construyó"; FAIL=1; }
+clean | grep -q "ArgentinaCraft Core listo" || { echo "  FALLA: el plugin no arrancó"; FAIL=1; }
+[ -s "$RT/plugins/ArgentinaCraft_Core/argentinacraft.sqlite" ] && echo "  OK   base SQLite creada" || { echo "  FALLA: no se creó la base SQLite"; FAIL=1; }
 echo "Tras construir:"; checks
 stop; start
 echo "Tras reiniciar (persistencia):"; checks

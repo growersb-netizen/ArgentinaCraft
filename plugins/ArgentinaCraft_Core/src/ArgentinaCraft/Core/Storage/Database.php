@@ -1,0 +1,133 @@
+<?php
+
+declare(strict_types=1);
+
+namespace ArgentinaCraft\Core\Storage;
+
+use PDO;
+
+/**
+ * Persistencia SQLite. Clave de jugador = ID estable (XUID autenticado), nunca el nombre visible.
+ * Todas las recompensas pasan por award(): una (xuid, ref) solo se paga una vez.
+ */
+final class Database {
+
+    private const SCHEMA_VERSION = 1;
+
+    private PDO $pdo;
+
+    public function __construct(string $file) {
+        $this->pdo = new PDO("sqlite:" . $file);
+        $this->pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        $this->pdo->exec("PRAGMA journal_mode=WAL");
+        $this->pdo->exec("PRAGMA foreign_keys=ON");
+        $this->migrate();
+    }
+
+    private function migrate(): void {
+        $this->pdo->exec("CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL)");
+        $row = $this->pdo->query("SELECT v FROM meta WHERE k='schema_version'")->fetchColumn();
+        $current = $row === false ? 0 : (int) $row;
+        if ($current > self::SCHEMA_VERSION) {
+            throw new \RuntimeException("La base de datos es más nueva que este plugin (v$current).");
+        }
+        if ($current < 1) {
+            $this->pdo->beginTransaction();
+            $this->pdo->exec("CREATE TABLE players (
+                xuid TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                coins INTEGER NOT NULL DEFAULT 0 CHECK (coins >= 0),
+                first_seen INTEGER NOT NULL,
+                last_seen INTEGER NOT NULL
+            )");
+            $this->pdo->exec("CREATE TABLE stamps (
+                xuid TEXT NOT NULL REFERENCES players(xuid),
+                province TEXT NOT NULL,
+                ts INTEGER NOT NULL,
+                PRIMARY KEY (xuid, province)
+            )");
+            $this->pdo->exec("CREATE TABLE ledger (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                xuid TEXT NOT NULL REFERENCES players(xuid),
+                delta INTEGER NOT NULL,
+                reason TEXT NOT NULL,
+                ref TEXT NOT NULL,
+                ts INTEGER NOT NULL,
+                UNIQUE (xuid, ref)
+            )");
+            $this->pdo->exec("INSERT OR REPLACE INTO meta (k, v) VALUES ('schema_version', '1')");
+            $this->pdo->commit();
+        }
+    }
+
+    /** Crea el jugador si no existe; si existe actualiza nombre y última visita. Devuelve true si es nuevo. */
+    public function touchPlayer(string $xuid, string $name): bool {
+        $now = time();
+        $exists = $this->has($xuid);
+        if ($exists) {
+            $st = $this->pdo->prepare("UPDATE players SET name=?, last_seen=? WHERE xuid=?");
+            $st->execute([$name, $now, $xuid]);
+        } else {
+            $st = $this->pdo->prepare("INSERT INTO players (xuid, name, coins, first_seen, last_seen) VALUES (?,?,0,?,?)");
+            $st->execute([$xuid, $name, $now, $now]);
+        }
+        return !$exists;
+    }
+
+    public function has(string $xuid): bool {
+        $st = $this->pdo->prepare("SELECT 1 FROM players WHERE xuid=?");
+        $st->execute([$xuid]);
+        return $st->fetchColumn() !== false;
+    }
+
+    public function coins(string $xuid): int {
+        $st = $this->pdo->prepare("SELECT coins FROM players WHERE xuid=?");
+        $st->execute([$xuid]);
+        $v = $st->fetchColumn();
+        return $v === false ? 0 : (int) $v;
+    }
+
+    /**
+     * Paga una recompensa una sola vez por (xuid, ref). Atómico: ledger y saldo cambian juntos.
+     * @return bool true si se pagó ahora; false si ya estaba pagada (o el jugador no existe).
+     */
+    public function award(string $xuid, int $amount, string $reason, string $ref): bool {
+        if ($amount <= 0 || !$this->has($xuid)) {
+            return false;
+        }
+        $this->pdo->beginTransaction();
+        try {
+            $st = $this->pdo->prepare("INSERT OR IGNORE INTO ledger (xuid, delta, reason, ref, ts) VALUES (?,?,?,?,?)");
+            $st->execute([$xuid, $amount, $reason, $ref, time()]);
+            $paid = $st->rowCount() === 1;
+            if ($paid) {
+                $up = $this->pdo->prepare("UPDATE players SET coins = coins + ? WHERE xuid=?");
+                $up->execute([$amount, $xuid]);
+            }
+            $this->pdo->commit();
+            return $paid;
+        } catch (\Throwable $e) {
+            $this->pdo->rollBack();
+            throw $e;
+        }
+    }
+
+    /** Registra el sello. true si es la primera vez. */
+    public function addStamp(string $xuid, string $province): bool {
+        $st = $this->pdo->prepare("INSERT OR IGNORE INTO stamps (xuid, province, ts) VALUES (?,?,?)");
+        $st->execute([$xuid, $province, time()]);
+        return $st->rowCount() === 1;
+    }
+
+    /** @return list<string> */
+    public function stamps(string $xuid): array {
+        $st = $this->pdo->prepare("SELECT province FROM stamps WHERE xuid=? ORDER BY ts");
+        $st->execute([$xuid]);
+        return array_map('strval', $st->fetchAll(PDO::FETCH_COLUMN));
+    }
+
+    public function close(): void {
+        $this->pdo->exec("PRAGMA wal_checkpoint(TRUNCATE)");
+        unset($this->pdo);
+    }
+}

@@ -19,6 +19,11 @@
 - `tests/smoke_build.sh`: arranque real + construcción + reinicio, 18 verificaciones OK.
 - Hosting: ver docs/HOSTING.md (Oracle sigue gratis pero A1 bajó a 2 OCPU/12 GB y hay reclamo por inactividad).
 
+## SQLite y portales (2026-12-06)
+- `Storage/Database.php` (esquema versionado, WAL), `Portal/PortalManager.php`; Main.php reescrito (sin JSON por jugador, sin cajas ASCII).
+- Tests: `tests/unit_test.php` (sin servidor, 27 checks) y `tests/smoke_build.sh` (arranque real, construcción, reinicio, puntos de llegada).
+- Sin verificar: teletransporte real con un cliente Bedrock.
+
 ## NO hecho (ver REQUIREMENTS_MATRIX.md)
 Arranque del motor, mundos, SQLite, anti-farmeo, quests, NPCs, portales, tienda, logros reales, protección, CI de tests, despliegue en servidor.
 

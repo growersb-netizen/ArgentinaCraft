@@ -2,32 +2,135 @@
   "_comment": "ArgentinaCraft — Layout de mundos. Fuente única de coordenadas (x,z relativas al origen del mundo; la altura y sale del terreno). La usan el constructor procedural, portales, teletransportes y NPCs.",
   "version": 1,
   "hub": {
-    "spawn": [0, 10],
+    "spawn": [
+      0,
+      10
+    ],
     "portals": [
-      {"id": "buenos_aires", "name": "Buenos Aires", "x": 0,   "z": -18, "axis": "x", "color": "LIGHT_BLUE", "dest_world": "buenos_aires"},
-      {"id": "cordoba",      "name": "Córdoba",      "x": 18,  "z": 0,   "axis": "z", "color": "ORANGE",     "dest_world": "cordoba"},
-      {"id": "misiones",     "name": "Misiones",     "x": 0,   "z": 18,  "axis": "x", "color": "GREEN",      "dest_world": "misiones"},
-      {"id": "mendoza",      "name": "Mendoza",      "x": -18, "z": 0,   "axis": "z", "color": "PURPLE",     "dest_world": "mendoza"}
+      {
+        "id": "buenos_aires",
+        "name": "Buenos Aires",
+        "x": 0,
+        "z": -18,
+        "axis": "x",
+        "color": "LIGHT_BLUE",
+        "dest_world": "buenos_aires"
+      },
+      {
+        "id": "cordoba",
+        "name": "Córdoba",
+        "x": 18,
+        "z": 0,
+        "axis": "z",
+        "color": "ORANGE",
+        "dest_world": "cordoba"
+      },
+      {
+        "id": "misiones",
+        "name": "Misiones",
+        "x": 0,
+        "z": 18,
+        "axis": "x",
+        "color": "GREEN",
+        "dest_world": "misiones"
+      },
+      {
+        "id": "mendoza",
+        "name": "Mendoza",
+        "x": -18,
+        "z": 0,
+        "axis": "z",
+        "color": "PURPLE",
+        "dest_world": "mendoza"
+      }
     ],
     "kiosks": [
-      {"id": "pasaporte", "name": "Pasaporte", "x": -14, "z": -14, "color": "YELLOW"},
-      {"id": "tienda",    "name": "Tienda",    "x": 14,  "z": -14, "color": "LIME"},
-      {"id": "logros",    "name": "Logros",    "x": -14, "z": 14,  "color": "RED"},
-      {"id": "info",      "name": "Información", "x": 14, "z": 14,  "color": "WHITE"}
+      {
+        "id": "pasaporte",
+        "name": "Pasaporte",
+        "x": -14,
+        "z": -14,
+        "color": "YELLOW"
+      },
+      {
+        "id": "tienda",
+        "name": "Tienda",
+        "x": 14,
+        "z": -14,
+        "color": "LIME"
+      },
+      {
+        "id": "logros",
+        "name": "Logros",
+        "x": -14,
+        "z": 14,
+        "color": "RED"
+      },
+      {
+        "id": "info",
+        "name": "Información",
+        "x": 14,
+        "z": 14,
+        "color": "WHITE"
+      }
     ],
     "npcs": [
-      {"id": "hub_guide_main", "x": 0, "z": 6}
+      {
+        "id": "hub_guide_main",
+        "x": 0,
+        "z": 6
+      }
     ]
   },
   "buenos_aires": {
-    "spawn": [0, 8],
-    "return_portal": {"x": 0, "z": 14, "axis": "x", "color": "LIGHT_BLUE"},
+    "spawn": [
+      0,
+      8
+    ],
+    "return_portal": {
+      "x": 0,
+      "z": 14,
+      "axis": "x",
+      "color": "LIGHT_BLUE"
+    },
     "landmarks": {
-      "plaza_de_mayo": {"name": "Plaza de Mayo", "x": 0,   "z": 0},
-      "casa_rosada":   {"name": "Casa Rosada",   "x": 0,   "z": -24},
-      "obelisco":      {"name": "Obelisco",      "x": 0,   "z": 96},
-      "caminito":      {"name": "Caminito",      "x": -70, "z": 40},
-      "la_bombonera":  {"name": "La Bombonera",  "x": 85,  "z": 55}
+      "plaza_de_mayo": {
+        "name": "Plaza de Mayo",
+        "x": 0,
+        "z": 0,
+        "visit": [
+          0,
+          8
+        ]
+      },
+      "casa_rosada": {
+        "name": "Casa Rosada",
+        "x": 0,
+        "z": -24,
+        "visit": [
+          0,
+          -14
+        ]
+      },
+      "obelisco": {
+        "name": "Obelisco",
+        "x": 0,
+        "z": 96,
+        "visit": [
+          0,
+          90
+        ]
+      },
+      "caminito": {
+        "name": "Caminito",
+        "x": -70,
+        "z": 40
+      },
+      "la_bombonera": {
+        "name": "La Bombonera",
+        "x": 85,
+        "z": 55
+      }
     }
   }
 }
