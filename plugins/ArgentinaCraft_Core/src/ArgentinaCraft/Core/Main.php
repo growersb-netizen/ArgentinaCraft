@@ -89,6 +89,9 @@ class Main extends PluginBase implements Listener {
         $this->loadQuests();
         $this->loadShop();
         $this->ensureWorld("libre");
+        $this->getScheduler()->scheduleDelayedTask(new \pocketmine\scheduler\ClosureTask(function (): void {
+            $this->autoBuild();
+        }), 20);
         $this->getLogger()->info("ArgentinaCraft Core listo. Portales: " . ($this->portals?->count() ?? 0) . ", provincias: " . count(self::PROVINCES));
     }
 
@@ -648,18 +651,29 @@ class Main extends PluginBase implements Listener {
 
     private function cmdBuild(CommandSender $sender, array $args): bool {
         $name = strtolower($args[0] ?? "");
-        $layout = $this->loadLayout();
-        if ($layout === null) {
-            $sender->sendMessage(TF::RED . "No se pudo leer content/worlds/layout.json (¿PHAR sin content?).");
-            return true;
-        }
-        $world = $this->getServer()->getWorldManager()->getWorldByName($name);
         $buildable = array_merge(["hub", "buenos_aires"], ProvinceBlueprints::WORLDS);
-        if (!isset($layout[$name]) || !is_array($layout[$name]) || $world === null || !in_array($name, $buildable, true)) {
+        if (!in_array($name, $buildable, true)) {
             $sender->sendMessage(TF::YELLOW . "Uso: /acbuild <" . implode("|", $buildable) . ">");
             return true;
         }
+        $sender->sendMessage(TF::YELLOW . "Construyendo " . $name . "... (por lotes, el servidor sigue activo)");
+        $this->startBuild($name, function (bool $ok, string $msg) use ($sender, $name): void {
+            $sender->sendMessage($ok ? TF::GREEN . "Listo " . $name . ": " . $msg . "." : TF::RED . "Falló la construcción de " . $name . ": " . $msg);
+        });
+        return true;
+    }
 
+    /**
+     * Construye un mundo de forma procedural a partir de content/worlds/layout.json.
+     * @param \Closure(bool,string):void $done
+     */
+    private function startBuild(string $name, \Closure $done): void {
+        $layout = $this->loadLayout();
+        $world = $this->getServer()->getWorldManager()->getWorldByName($name);
+        if ($layout === null || !isset($layout[$name]) || !is_array($layout[$name]) || $world === null) {
+            $done(false, "falta el layout o el mundo");
+            return;
+        }
         $groundY = 0;
         if ($name === "hub") {
             $bounds  = HubBlueprint::bounds();
@@ -680,23 +694,51 @@ class Main extends PluginBase implements Listener {
                 return ProvinceBlueprints::ops($name, $gy, $layout[$name]);
             };
         }
-
-        $sender->sendMessage(TF::YELLOW . "Construyendo " . $name . "... (por lotes, el servidor sigue activo)");
-        $this->getLogger()->info("Construcción iniciada: " . $name);
         $log = $this->getLogger();
-        BuildRunner::start($this, $world, $bounds, $factory, function (bool $ok, string $msg) use ($sender, $name, $layout, $world, &$groundY, $log): void {
+        $log->info("Construcción iniciada: " . $name);
+        BuildRunner::start($this, $world, $bounds, $factory, function (bool $ok, string $msg) use ($done, $name, $layout, $world, &$groundY, $log): void {
             if (!$ok) {
                 $log->error("Construcción de " . $name . " falló: " . $msg);
-                $sender->sendMessage(TF::RED . "Falló la construcción de " . $name . ": " . $msg);
+                $done(false, $msg);
                 return;
             }
             [$sx, $sz] = $layout[$name]["spawn"];
             $world->setSpawnLocation(new Vector3((int)$sx, $groundY + 1, (int)$sz));
             $world->save(true);
+            $this->db?->setMeta("built:" . $name, (string) time());
             $log->info("Construcción de " . $name . " lista (" . $msg . "), suelo y=" . $groundY);
-            $sender->sendMessage(TF::GREEN . "Listo " . $name . ": " . $msg . ".");
+            $done(true, $msg);
         });
-        return true;
+    }
+
+    /** Primer arranque: construye en orden los mundos que todavía no se construyeron (una sola vez, queda registrado). */
+    private function autoBuild(): void {
+        if ($this->db === null) {
+            return;
+        }
+        $queue = array_values(array_filter(
+            array_merge(["hub", "buenos_aires"], ProvinceBlueprints::WORLDS),
+            fn(string $w): bool => $this->db->getMeta("built:" . $w) === null
+        ));
+        if ($queue === []) {
+            return;
+        }
+        $this->getLogger()->info("Primer arranque: se van a construir " . count($queue) . " mundos (" . implode(", ", $queue) . ").");
+        $next = null;
+        $next = function () use (&$queue, &$next): void {
+            $w = array_shift($queue);
+            if ($w === null) {
+                $this->getLogger()->info("Construcción automática terminada.");
+                return;
+            }
+            $this->startBuild($w, function (bool $ok, string $msg) use ($w, &$next): void {
+                if (!$ok) {
+                    $this->getLogger()->error("Construcción automática: $w falló ($msg). Se puede reintentar con /acbuild $w.");
+                }
+                $next();
+            });
+        };
+        $next();
     }
 
     private function cmdProbe(CommandSender $sender, array $args): bool {

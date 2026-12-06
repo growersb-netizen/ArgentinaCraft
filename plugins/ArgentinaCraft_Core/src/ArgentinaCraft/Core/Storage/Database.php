@@ -266,6 +266,17 @@ final class Database {
         return $st->fetchColumn() !== false;
     }
 
+    public function getMeta(string $key): ?string {
+        $st = $this->pdo->prepare("SELECT v FROM meta WHERE k=?");
+        $st->execute([$key]);
+        $v = $st->fetchColumn();
+        return $v === false ? null : (string) $v;
+    }
+
+    public function setMeta(string $key, string $value): void {
+        $this->pdo->prepare("INSERT OR REPLACE INTO meta (k, v) VALUES (?, ?)")->execute([$key, $value]);
+    }
+
     public function close(): void {
         $this->pdo->exec("PRAGMA wal_checkpoint(TRUNCATE)");
         unset($this->pdo);
