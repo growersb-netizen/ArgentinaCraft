@@ -2,6 +2,10 @@
 
 Fecha UTC: 2026-12-06. Rama de Claude: `ccr-131f7125-74va7n`. SHA auditado: `5f6c05f51514635c4e515b35b9bffa78b584e026`. Base de comparación: `2bb806cc5d07031fdc0f5c5aed15e4f9dfb1fcb5`. Cuatro commits, desde la migración a Axolotl-PM hasta los ajustes de arranque.
 
+## Último ciclo
+
+Último SHA auditado: `6641461d15c2b4ad1b44a4f6d653c3c9d8d80070`, un commit por delante de la línea base. Los resultados de la línea base están abajo. La rama de Claude sigue siendo `ccr-131f7125-74va7n`.
+
 ## Dictamen
 
 **Producción privada y V1.0: no aprobadas.** Hay un arranque independiente en Linux AMD64 y una respuesta de descubrimiento RakNet. Falta validar el ingreso de un cliente Bedrock autenticado y **no se hizo la prueba desde el dispositivo físico de Noah**. La prioridad es cerrar el acceso privado, terminar el primer recorrido jugable y verificar recuperación completa. El resto de las provincias, la tienda y las mejoras fuera del primer recorrido siguen sujetas al alcance V1.0.
@@ -33,3 +37,18 @@ Todos corresponden al SHA indicado. Verificación posterior pendiente para cada 
 Clonar en un directorio propio y hacer checkout por SHA. Obtener el PHAR y PHP declarados y comprobar sus SHA-256 antes de ejecutarlos. Extraer PHP en `runtime/`, poner `runtime/bin/php7/bin` en PATH para construir el plugin, correr `bash scripts/build-plugin.sh` y `bash scripts/install.sh`. Usar `server-ip=127.0.0.1` y un puerto UDP de prueba libre en `runtime/server.properties`. Iniciar con `bash scripts/start.sh`, comprobar en el log la activación, el mensaje de listo y la respuesta UDP local, y apagar con `stop`. Mantener separados los datos de cada ejecución.
 
 Se contrastaron las conclusiones con `REQUIREMENTS_MATRIX.md`, `PROJECT_STATE.md` y ADR 0001. No se encontró una auditoría inicial separada en el árbol del SHA. El próximo ciclo debe comparar el último SHA en `ccr-131f7125-74va7n` contra el SHA auditado, revisar correcciones por identificador y volver a ejecutar las pruebas afectadas antes de cerrar hallazgos. No se modificó ni desplegó código del proyecto.
+
+
+## Ciclo 2 — Generación de HUB y Buenos Aires
+
+**Pruebas aprobadas.** Lint de los siete archivos PHP, empaquetado y activación del PHAR. En runtime de un clon aislado, con localhost y puerto UDP efímero, ejecuté los comandos reales del motor por su consola. Hub completó 6.706 operaciones de bloques y Buenos Aires 49.223. **27 de 27 comprobaciones de bloques** pasaron, nueve al construir, nueve tras reiniciar y nueve tras volver a ejecutar ambos constructores. Cada respuesta de bloque se vinculó con su comando. Usé un controlador de proceso propio y los nueve casos del smoke, sin ejecutar sus órdenes globales de terminación. La muestra verifica persistencia y repetición en esas coordenadas. El recorrido y los spawns con cliente, el mapa completo, la conservación de cambios de jugadores y la interrupción de una construcción siguen pendientes.
+
+**AC-05 sigue abierto.** El generador y las construcciones se verificaron en integración. Los portales físicos siguen sin teletransporte y aún faltan NPC, misión y protección. La matriz actualizada concuerda con esa separación. Los demás hallazgos de la línea base siguen abiertos por revisión del diff.
+
+| ID | Prioridad | Archivo y evidencia reproducible | Impacto y corrección propuesta | Estado |
+|---|---|---|---|---|
+| AC-10 | P1 | `tests/smoke_build.sh:6-16,24` en `6641461`. Inspección estática. Las terminaciones de procesos abarcan coincidencias globales y el reset usa el runtime habitual. La comprobación de bloque puede leer la respuesta anterior si el nuevo comando falla. | Puede detener otros servidores del mismo usuario, borrar mundos del runtime habitual y aceptar respuestas obsoletas. Usar runtime temporal exclusivo, detener solo el proceso iniciado por la prueba y esperar una respuesta nueva por comando. | Abierto. Prueba de verificación del script corregido pendiente. |
+| AC-11 | P1 | `Main.php:85-111,355-372` y `content/worlds/layout.json:25-31` en `6641461`. Comparar el destino fijo del comando y los lugares generados. Ejemplo: el Obelisco se construye en x=0, z=96. El destino codificado del comando es x=100, y=65, z=0. | El viaje turístico conserva destinos anteriores y puede dejar al jugador lejos del monumento. Derivar puntos seguros de llegada del layout real y comprobar el arribo a pie con un jugador. | Abierto. Diferencia de coordenadas confirmada estáticamente, prueba de cliente pendiente. |
+| AC-12 | P2 | `Main.php:654-696` y `Build/BuildTask.php:22-40` en `6641461`. Al inspeccionar el comando administrativo se observa que no hay guardia por mundo ni recuperación explícita de construcciones interrumpidas. | Ejecuciones concurrentes o interrupciones pueden dejar cambios parciales. Para el piloto, construir fuera de sesión jugable; proteger contra ejecución concurrente antes de habilitar reconstrucción operativa. | Abierto. Solo se probó reconstrucción secuencial. |
+
+Continuar desde `6641461d15c2b4ad1b44a4f6d653c3c9d8d80070`. El dictamen de lanzamiento se mantiene.
