@@ -4,6 +4,9 @@
 
 Un servidor Minecraft Bedrock multiplayer que recrea Argentina como una experiencia interactiva de turismo y exploración. Visitá provincias, descubrí landmarks históricos, completá misiones y coleccioná sellos en tu pasaporte de explorador.
 
+
+> ⚠️ **Estado real (2026-12-06): pre-alfa, no está en producción.** Los ítems marcados ✅ del roadmap y de la tabla de provincias describen diseño/estructura, no funcionalidad probada. Estado verificable: [PROJECT_STATE.md](PROJECT_STATE.md) y [REQUIREMENTS_MATRIX.md](REQUIREMENTS_MATRIX.md). Motor: Axolotl-PM (PocketMine-MP original está sin soporte). Aternos y las guías de `docs/` basadas en el PHP de apt están desactualizadas.
+
 ---
 
 ## 🎮 ¿Qué es ArgentinaCraft?
