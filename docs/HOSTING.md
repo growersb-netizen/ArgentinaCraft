@@ -9,6 +9,13 @@
 - Requiere tarjeta para verificar la cuenta. La disponibilidad de capacidad A1 en la región (São Paulo) es variable: no verificado.
 - **Pendiente de verificar:** binario PHP del motor para ARM64 (no encontré el nombre del asset en `pmmp/PHP-Binaries`; los intentos `Linux-arm64` y `Linux-aarch64` dieron 404). Sin eso, ARM no se puede usar. En x86_64 está verificado.
 
+## Re-verificación Oracle (2026-12-06, fuente: README oficial de pmmp/PHP-Binaries)
+- Binarios oficiales de PHP para PocketMine: solo **Linux x86_64** (`linux64`). Para aarch64 el README menciona únicamente cross-compile a **Android**; no hay binario Linux ARM64 listado. [Seguro]
+- Consecuencia: en Oracle **A1 (ARM)** habría que compilar PHP desde fuentes (scripts de pmmp) y no está probado que ese target funcione. No hay estimación de tiempo medida. [Adivinando]
+- En Oracle **E2.1.Micro (x86, 1 GB, 1/8 de CPU)** el binario sí corre, pero con 1/8 de CPU el servidor probablemente se trabe con varios jugadores (sin medir). La RAM sí alcanzaría: el servidor en reposo usa ~160 MB (medido). [Probable]
+- Además: reclamo por inactividad y tarjeta para registrarse (ver arriba).
+- Veredicto: Oracle **no es la vía de menor riesgo** para este proyecto hoy.
+
 ## Otras opciones (solo referencias de terceros, sin verificar en fuente oficial)
 - Planes gratuitos gestionados (Aternos, Minehut, FalixNodes, ScalaCube): los gestionados **no admiten un plugin propio** de PocketMine/Axolotl, así que no sirven para este proyecto.
 - Google Cloud e2-micro (free tier): no hallé fuentes; hay que verificar condiciones y región en la documentación de Google antes de contar con ello.

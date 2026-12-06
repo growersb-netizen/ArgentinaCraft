@@ -12,7 +12,7 @@ use PDO;
  */
 final class Database {
 
-    private const SCHEMA_VERSION = 1;
+    private const SCHEMA_VERSION = 2;
 
     private PDO $pdo;
 
@@ -56,6 +56,37 @@ final class Database {
                 UNIQUE (xuid, ref)
             )");
             $this->pdo->exec("INSERT OR REPLACE INTO meta (k, v) VALUES ('schema_version', '1')");
+            $this->pdo->commit();
+        }
+        if ($current < 2) {
+            $this->pdo->beginTransaction();
+            $this->pdo->exec("CREATE TABLE quest_steps (
+                xuid TEXT NOT NULL REFERENCES players(xuid),
+                quest_id TEXT NOT NULL,
+                step_id TEXT NOT NULL,
+                ts INTEGER NOT NULL,
+                PRIMARY KEY (xuid, quest_id, step_id)
+            )");
+            $this->pdo->exec("CREATE TABLE quest_done (
+                xuid TEXT NOT NULL REFERENCES players(xuid),
+                quest_id TEXT NOT NULL,
+                ts INTEGER NOT NULL,
+                PRIMARY KEY (xuid, quest_id)
+            )");
+            $this->pdo->exec("CREATE TABLE achievements (
+                xuid TEXT NOT NULL REFERENCES players(xuid),
+                ach_id TEXT NOT NULL,
+                ts INTEGER NOT NULL,
+                PRIMARY KEY (xuid, ach_id)
+            )");
+            $this->pdo->exec("CREATE TABLE walk (
+                xuid TEXT NOT NULL REFERENCES players(xuid),
+                quest_id TEXT NOT NULL,
+                step_id TEXT NOT NULL,
+                meters REAL NOT NULL DEFAULT 0,
+                PRIMARY KEY (xuid, quest_id, step_id)
+            )");
+            $this->pdo->exec("INSERT OR REPLACE INTO meta (k, v) VALUES ('schema_version', '2')");
             $this->pdo->commit();
         }
     }
@@ -124,6 +155,65 @@ final class Database {
         $st = $this->pdo->prepare("SELECT province FROM stamps WHERE xuid=? ORDER BY ts");
         $st->execute([$xuid]);
         return array_map('strval', $st->fetchAll(PDO::FETCH_COLUMN));
+    }
+
+    // ---- misiones y logros (cada "marcar" devuelve true solo la primera vez)
+
+    public function stepDone(string $xuid, string $quest, string $step): bool {
+        $st = $this->pdo->prepare("SELECT 1 FROM quest_steps WHERE xuid=? AND quest_id=? AND step_id=?");
+        $st->execute([$xuid, $quest, $step]);
+        return $st->fetchColumn() !== false;
+    }
+
+    public function markStep(string $xuid, string $quest, string $step): bool {
+        $st = $this->pdo->prepare("INSERT OR IGNORE INTO quest_steps (xuid, quest_id, step_id, ts) VALUES (?,?,?,?)");
+        $st->execute([$xuid, $quest, $step, time()]);
+        return $st->rowCount() === 1;
+    }
+
+    public function questDone(string $xuid, string $quest): bool {
+        $st = $this->pdo->prepare("SELECT 1 FROM quest_done WHERE xuid=? AND quest_id=?");
+        $st->execute([$xuid, $quest]);
+        return $st->fetchColumn() !== false;
+    }
+
+    public function finishQuest(string $xuid, string $quest): bool {
+        $st = $this->pdo->prepare("INSERT OR IGNORE INTO quest_done (xuid, quest_id, ts) VALUES (?,?,?)");
+        $st->execute([$xuid, $quest, time()]);
+        return $st->rowCount() === 1;
+    }
+
+    /** @return list<string> */
+    public function completedQuests(string $xuid): array {
+        $st = $this->pdo->prepare("SELECT quest_id FROM quest_done WHERE xuid=?");
+        $st->execute([$xuid]);
+        return array_map('strval', $st->fetchAll(PDO::FETCH_COLUMN));
+    }
+
+    public function unlock(string $xuid, string $ach): bool {
+        if (!$this->has($xuid)) {
+            return false;
+        }
+        $st = $this->pdo->prepare("INSERT OR IGNORE INTO achievements (xuid, ach_id, ts) VALUES (?,?,?)");
+        $st->execute([$xuid, $ach, time()]);
+        return $st->rowCount() === 1;
+    }
+
+    /** @return list<string> */
+    public function achievements(string $xuid): array {
+        $st = $this->pdo->prepare("SELECT ach_id FROM achievements WHERE xuid=? ORDER BY ts");
+        $st->execute([$xuid]);
+        return array_map('strval', $st->fetchAll(PDO::FETCH_COLUMN));
+    }
+
+    /** Suma metros caminados y devuelve el total acumulado del paso. */
+    public function addWalk(string $xuid, string $quest, string $step, float $meters): float {
+        $st = $this->pdo->prepare("INSERT INTO walk (xuid, quest_id, step_id, meters) VALUES (?,?,?,?)
+            ON CONFLICT(xuid, quest_id, step_id) DO UPDATE SET meters = meters + excluded.meters");
+        $st->execute([$xuid, $quest, $step, $meters]);
+        $q = $this->pdo->prepare("SELECT meters FROM walk WHERE xuid=? AND quest_id=? AND step_id=?");
+        $q->execute([$xuid, $quest, $step]);
+        return (float) $q->fetchColumn();
     }
 
     public function close(): void {

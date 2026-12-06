@@ -36,6 +36,10 @@ commands:
     description: "Ver tus logros de explorador"
     usage: "/logros"
     permission: argentinacraft.achievements
+  misiones:
+    description: "Ver tus misiones"
+    usage: "/misiones"
+    permission: argentinacraft.quests
   acinfo:
     description: "Información del servidor ArgentinaCraft"
     usage: "/acinfo"
@@ -68,6 +72,9 @@ permissions:
     default: true
   argentinacraft.achievements:
     description: "Ver logros"
+    default: true
+  argentinacraft.quests:
+    description: "Ver misiones"
     default: true
   argentinacraft.info:
     description: "Info del servidor"

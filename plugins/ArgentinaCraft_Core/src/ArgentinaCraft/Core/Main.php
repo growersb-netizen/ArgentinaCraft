@@ -24,6 +24,8 @@ use ArgentinaCraft\Core\Build\BuildRunner;
 use ArgentinaCraft\Core\Build\HubBlueprint;
 use ArgentinaCraft\Core\Build\BuenosAiresBlueprint;
 use ArgentinaCraft\Core\Portal\PortalManager;
+use ArgentinaCraft\Core\Quest\Catalog;
+use ArgentinaCraft\Core\Quest\Engine;
 use ArgentinaCraft\Core\Storage\Database;
 use ArgentinaCraft\Core\Storage\PlayerId;
 
@@ -31,6 +33,8 @@ class Main extends PluginBase implements Listener {
 
     private ?Database $db = null;
     private ?PortalManager $portals = null;
+    private ?Catalog $catalog = null;
+    private ?Engine $engine = null;
     /** @var array<string,mixed> */
     private array $layout = [];
 
@@ -69,7 +73,48 @@ class Main extends PluginBase implements Listener {
             return;
         }
 
+        $this->loadQuests();
         $this->getLogger()->info("ArgentinaCraft Core listo. Portales: " . ($this->portals?->count() ?? 0) . ", provincias: " . count(self::PROVINCES));
+    }
+
+    private function readJson(string $resource): ?array {
+        $res = $this->getResource($resource);
+        if ($res === null) {
+            return null;
+        }
+        $txt = stream_get_contents($res);
+        fclose($res);
+        $data = is_string($txt) ? json_decode($txt, true) : null;
+        return is_array($data) ? $data : null;
+    }
+
+    private function loadQuests(): void {
+        $docs = [];
+        foreach (array_keys(self::PROVINCES) as $prov) {
+            $doc = $this->readJson("content/quests/$prov/quests.json");
+            if ($doc !== null) {
+                $docs[$prov] = $doc;
+            }
+        }
+        $ach = $this->readJson("content/achievements/achievements.json") ?? ["achievements" => []];
+        $this->catalog = new Catalog($docs, $ach, $this->layout);
+        foreach ($this->catalog->errors() as $e) {
+            $this->getLogger()->error("Contenido: " . $e);
+        }
+        foreach ($this->catalog->warnings() as $w) {
+            $this->getLogger()->debug("Contenido: " . $w);
+        }
+        $avail = count(array_filter(array_keys($this->catalog->quests()), fn($id) => $this->catalog->isAvailable($id)));
+        $this->engine = new Engine($this->db, $this->catalog, (int) $this->getConfig()->getNested("economy.daily-lugar-reward", 10));
+        $this->getLogger()->info("Misiones: " . count($this->catalog->quests()) . " (disponibles: $avail), logros: " . count($this->catalog->achievements())
+            . ", errores de contenido: " . count($this->catalog->errors()));
+    }
+
+    /** @param list<string> $msgs */
+    private function tell(Player $player, array $msgs): void {
+        foreach ($msgs as $m) {
+            $player->sendMessage(TF::GREEN . $m);
+        }
     }
 
     public function onDisable(): void {
@@ -86,13 +131,13 @@ class Main extends PluginBase implements Listener {
         if ($db === null) {
             return;
         }
-        $isNew = $db->touchPlayer($id, $player->getName());
-        if ($isNew) {
-            $db->award($id, 10, "bienvenida", "welcome");
-        }
+        $db->touchPlayer($id, $player->getName());
         $this->teleportToHub($player, false);
         $player->sendMessage(TF::GOLD . "¡Bienvenido a ArgentinaCraft, " . $player->getName() . "!");
         $player->sendMessage(TF::WHITE . "Caminá hasta un portal de colores para viajar. Con /pasaporte ves tus sellos.");
+        if ($this->engine !== null) {
+            $this->tell($player, $this->engine->onJoin($id));
+        }
         $event->setJoinMessage(TF::YELLOW . $player->getName() . TF::GOLD . " llegó a ArgentinaCraft.");
     }
 
@@ -107,7 +152,14 @@ class Main extends PluginBase implements Listener {
         if ($to->getFloorX() === $from->getFloorX() && $to->getFloorZ() === $from->getFloorZ()) {
             return;
         }
-        $this->checkPortal($event->getPlayer());
+        $player = $event->getPlayer();
+        $this->checkPortal($player);
+        if ($this->engine !== null) {
+            $id = PlayerId::of($player);
+            $world = $player->getWorld()->getFolderName();
+            $this->tell($player, $this->engine->onWalk($id, $world, hypot($to->x - $from->x, $to->z - $from->z)));
+            $this->tell($player, $this->engine->onPosition($id, $world, $to->x, $to->z));
+        }
     }
 
     // ---------------------------------------------------------------- portales
@@ -170,9 +222,9 @@ class Main extends PluginBase implements Listener {
             if ($db->addStamp($id, $province)) {
                 $player->sendMessage(TF::GREEN . "¡Nuevo sello en tu pasaporte!");
             }
-            $reward = (int) $this->getConfig()->getNested("economy.province-visit-reward", 25);
-            if ($db->award($id, $reward, "visita a " . $nombre, "province:" . $province)) {
-                $player->sendMessage(TF::GOLD . "¡Ganaste " . $reward . " monedas!");
+            if ($this->engine !== null) {
+                $this->tell($player, $this->engine->onArrive($id, $province));
+                $this->tell($player, $this->engine->evaluateAchievements($id));
             }
         }
     }
@@ -203,10 +255,8 @@ class Main extends PluginBase implements Listener {
         $this->portals?->mark($player, microtime(true));
         $player->sendMessage(TF::AQUA . "Llegaste a " . $lm["name"] . ".");
 
-        $id = PlayerId::of($player);
-        $reward = (int) $this->getConfig()->getNested("economy.landmark-visit-reward", 50);
-        if ($this->db !== null && $this->db->award($id, $reward, "visita a " . $lm["name"], "landmark:" . $key)) {
-            $player->sendMessage(TF::GOLD . "¡Ganaste " . $reward . " monedas!");
+        if ($this->engine !== null) {
+            $this->tell($player, $this->engine->onPosition(PlayerId::of($player), $worldName, (float) $vx, (float) $vz));
         }
     }
 
@@ -249,7 +299,10 @@ class Main extends PluginBase implements Listener {
                 $sender->sendMessage(TF::GOLD . "Tenés " . ($this->db?->coins(PlayerId::of($sender)) ?? 0) . " monedas.");
                 return true;
             case "logros":
-                $this->showProgress($sender);
+                $this->showAchievements($sender);
+                return true;
+            case "misiones":
+                $this->showQuests($sender);
                 return true;
             case "acinfo":
                 $sender->sendMessage(TF::GOLD . "ArgentinaCraft: recorré Argentina, juntá sellos y monedas. Jugadores conectados: " . count($this->getServer()->getOnlinePlayers()));
@@ -287,11 +340,48 @@ class Main extends PluginBase implements Listener {
         $player->sendMessage(TF::GOLD . "Monedas: " . ($this->db?->coins($id) ?? 0));
     }
 
-    private function showProgress(Player $player): void {
+    private function showAchievements(Player $player): void {
+        if ($this->catalog === null || $this->db === null) {
+            return;
+        }
+        $mine = $this->db->achievements(PlayerId::of($player));
+        $all = $this->catalog->achievements();
+        $player->sendMessage(TF::GOLD . "Logros: " . count($mine) . " de " . count($all));
+        foreach ($all as $id => $a) {
+            $name = $this->engine?->cleanText((string) $a["name"]) ?? $id;
+            if (in_array($id, $mine, true)) {
+                $player->sendMessage(TF::GREEN . "[listo] " . $name);
+            } elseif (empty($a["hidden"])) {
+                $player->sendMessage(TF::GRAY . "[ ] " . $name . ": " . $a["description"]);
+            }
+        }
+    }
+
+    private function showQuests(Player $player): void {
+        if ($this->engine === null || $this->catalog === null) {
+            return;
+        }
         $id = PlayerId::of($player);
-        $n = count($this->db?->stamps($id) ?? []);
-        $player->sendMessage(TF::GOLD . "Provincias visitadas: " . $n . " de " . count(self::PROVINCES));
-        $player->sendMessage(TF::GRAY . "Los logros completos todavía no están disponibles.");
+        $player->sendMessage(TF::GOLD . "Tus misiones:");
+        $any = false;
+        foreach ($this->engine->active($id, false) as $q) {
+            $step = $this->engine->currentStep($id, $q["id"]);
+            if ($step === null) {
+                continue;
+            }
+            $any = true;
+            $player->sendMessage(TF::YELLOW . "- " . $this->engine->cleanText((string) $q["name"]) . TF::WHITE . ": " . $step["description"]);
+            if ($step["hint"] !== "") {
+                $player->sendMessage(TF::GRAY . "  " . $this->engine->cleanText($step["hint"]));
+            }
+        }
+        if (!$any) {
+            $player->sendMessage(TF::GRAY . "No hay misiones nuevas por ahora. ¡Pronto habrá más provincias!");
+        }
+        $d = $this->engine->daily();
+        if ($d !== null) {
+            $player->sendMessage(TF::AQUA . "Misión del día: visitá " . $d["name"] . " (/landmark " . $d["key"] . ")");
+        }
     }
 
     // =========================================================

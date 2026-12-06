@@ -39,3 +39,19 @@
 | Mensajes sin cajas ASCII (comandos, bienvenida, pasaporte) | ✅ | revisión de código |
 | Logros desde JSON, misiones, NPCs, tienda, protección | ❌ pendiente | /logros muestra solo provincias visitadas |
 | Tope diario / anti-farmeo por tiempo | ❌ pendiente (hoy cada recompensa es de una sola vez) | |
+
+## Actualización 2026-12-06 — Motor de misiones y logros
+| Requisito | Estado | Evidencia |
+|---|---|---|
+| Catálogo que lee content/quests y achievements y los valida contra layout.json | ✅ | tests/quest_test.php; el servidor loguea "errores de contenido: 0" |
+| Tipos de paso: arrive_in_world, reach_location, find_secret, walk_distance, claim, talk_to_npc | ✅ motor; talk_to_npc **sin NPCs reales todavía** | quest_test (incluye caminata, teletransporte no cuenta, NPC de prueba) |
+| Misiones de provincias sin construir o con NPC inexistente: no disponibles (no rompen nada) | ✅ | quest_test |
+| Progreso persistente por XUID, sin pagos duplicados tras reiniciar | ✅ | quest_test |
+| Logros: por misión y por condición (entrar, sello, cantidad de sellos, monedas) | ✅ | quest_test |
+| Misión del día (hora de Buenos Aires), una vez por día | ✅ | quest_test |
+| Secreto: Estatua del Mate construida y detectable | ✅ | smoke (bloque) + quest_test (lógica) |
+| /misiones y /logros dentro del juego | 🟡 código; sin prueba con cliente real | |
+| Pasos talk_to_npc de Buenos Aires | ❌ quitados del contenido hasta tener NPCs | commit y content/quests/buenos_aires |
+| Recompensas "experience", "title", "stamp" de las misiones | ❌ se ignoran (el validador avisa) | |
+Cambios de contenido: ubicaciones de Buenos Aires por `landmark` (fuente única: layout.json); 2 logros que faltaban (lago_san_roque, vineyard_explorer, con 0 monedas: **valor a decidir**); condiciones agregadas a 7 logros.
+Economía: ya no se pagan monedas por teletransportarse; las pagan misiones y logros.

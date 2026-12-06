@@ -131,6 +131,14 @@
         "x": 85,
         "z": 55
       }
+    },
+    "secrets": {
+      "hidden_mate_statue": {
+        "name": "Estatua del Mate",
+        "x": 60,
+        "z": -30,
+        "radius": 4
+      }
     }
   }
 }

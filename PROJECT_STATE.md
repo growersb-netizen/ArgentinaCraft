@@ -24,6 +24,11 @@
 - Tests: `tests/unit_test.php` (sin servidor, 27 checks) y `tests/smoke_build.sh` (arranque real, construcción, reinicio, puntos de llegada).
 - Sin verificar: teletransporte real con un cliente Bedrock.
 
+## Motor de misiones y logros (2026-12-06)
+- `Quest/Catalog.php` (valida), `Quest/Engine.php` (eventos y recompensas), tablas SQLite v2. 15 misiones cargadas, 6 disponibles hoy (Buenos Aires); 18 logros.
+- Tests: `tests/quest_test.php` (≈40 checks sin servidor), smoke ampliado (estatua secreta, carga de contenido).
+- Aviso del motor al arrancar: RakNet "obsoleto"; NetherNet no disponible (falta ext-webrtc). Hay que confirmar con un cliente real que conecta bien.
+
 ## NO hecho (ver REQUIREMENTS_MATRIX.md)
 Arranque del motor, mundos, SQLite, anti-farmeo, quests, NPCs, portales, tienda, logros reales, protección, CI de tests, despliegue en servidor.
 

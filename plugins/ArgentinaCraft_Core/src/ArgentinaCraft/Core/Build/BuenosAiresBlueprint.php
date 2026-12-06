@@ -22,8 +22,18 @@ final class BuenosAiresBlueprint {
         yield from self::obelisco($gy);
         yield from self::caminito($gy);
         yield from self::bombonera($gy);
+        foreach (($ba["secrets"] ?? []) as $sec) {
+            yield from self::estatuaDelMate((int)$sec["x"], (int)$sec["z"], $gy);
+        }
         $r = $ba["return_portal"];
         yield from Structures::arch((int)$r["x"], (int)$r["z"], (string)$r["axis"], (string)$r["color"], $gy);
+    }
+
+    /** Secreto: pedestal verde con un "mate" dorado encima. */
+    private static function estatuaDelMate(int $x, int $z, int $gy): \Generator {
+        yield from Primitives::box($x - 1, $gy + 1, $z - 1, $x + 1, $gy + 1, $z + 1, Primitives::concrete("GREEN"));
+        yield from Primitives::box($x, $gy + 2, $z, $x, $gy + 3, $z, Primitives::concrete("GREEN"));
+        yield from Primitives::box($x - 1, $gy + 4, $z - 1, $x + 1, $gy + 5, $z + 1, VanillaBlocks::GOLD());
     }
 
     private static function plazaDeMayo(int $gy): \Generator {
