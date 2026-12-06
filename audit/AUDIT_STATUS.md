@@ -4,7 +4,7 @@ Fecha UTC: 2026-12-06. Rama de Claude: `ccr-131f7125-74va7n`. SHA auditado: `5f6
 
 ## Último ciclo
 
-Último SHA auditado: `d63534229f40aad0e07754149a2cbd9cb3626be6`. Rama de Claude: `ccr-131f7125-74va7n`. El ciclo 4 compara ocho commits desde `05661b3b7ff26dfcae7338f1e2a61aa1abe07db7`.
+Último SHA auditado: `0e7db7ad49987b5ef10bb10e857c4b06c093c200`. Rama de Claude: `ccr-131f7125-74va7n`. Ver ciclo 5.
 
 ## Dictamen
 
@@ -80,3 +80,14 @@ SHA `d63534229f40aad0e07754149a2cbd9cb3626be6`. Contrastado con las actualizacio
 - **AC-02, AC-10 y AC-13 abiertos.** El backup no cambió. Se agregó un segundo smoke que conserva terminaciones globales y borra mundos y SQLite del runtime habitual. No vi una migración JSON en el diff. AC-04, AC-08, AC-09, AC-11 y AC-12 se mantienen en seguimiento. AC-08 mejora por la incorporación del healthcheck RakNet; las referencias de descarga siguen siendo móviles.
 
 Producción privada y V1.0 siguen sin aprobarse. La conexión desde el dispositivo físico de Noah sigue pendiente. Próxima comparación desde `d63534229f40aad0e07754149a2cbd9cb3626be6`.
+
+
+## Ciclo 5 — Construcción del PHAR y conexión del piloto
+
+SHA `0e7db7ad49987b5ef10bb10e857c4b06c093c200`. Comparado con `d635342` y contrastado con la actualización de la matriz sobre el primer intento de despliegue.
+
+- **AC-06 P1, corrección puntual verificada.** En un árbol aislado del SHA, pasó la sintaxis del provisionador y DRY_RUN mostró extracción en `runtime/`. El SHA-256 del tar coincidió. Tras extraer en esa ruta, se pudo construir el PHAR sin `PHP_BINARY` y con PATH limitado a `/usr/bin:/bin`. El PHP empaquetado emitió un aviso de OPcache y devolvió éxito. Verificación completa del provisionador bajo el usuario del servicio y del VPS después del cambio pendiente.
+- **AC-15 P0, bloqueo de aprobación por conexión, causa abierta.** Las capturas aportadas muestran que el cliente tiene configurada la IP que coincide con el alta del VPS en São Paulo, UDP 19132, y queda en «Localizando servidor…». Según el diagnóstico aportado, el VPS respondió a consultas externas y durante cuatro intentos del móvil no se observó tráfico de ese cliente en el servidor. La captura de paquetes y el estado del VPS se informaron y no se replicaron en esta revisión. Verificar otro dispositivo en una red independiente con intento de ingreso y captura simultánea, y luego repetir desde el dispositivo físico del piloto. No se puede atribuir el fallo a un proveedor ni confirmar compatibilidad a partir de la evidencia actual.
+- **AC-01 P0 abierto.** El diff no cambia la configuración base de whitelist. Pendiente verificar las reglas de admisión del host y el rechazo de una cuenta autenticada excluida.
+
+El servidor informado está en operación. El piloto no está aprobado. Próxima comparación desde `0e7db7ad49987b5ef10bb10e857c4b06c093c200`.
