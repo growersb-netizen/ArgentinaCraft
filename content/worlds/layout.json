@@ -147,5 +147,110 @@
       0
     ],
     "_comment": "Mundo libre: construcción permitida para todos (zona de Noah). Sin construcciones propias."
+  },
+  "cordoba": {
+    "spawn": [
+      0,
+      8
+    ],
+    "return_portal": {
+      "x": 0,
+      "z": 14,
+      "axis": "x",
+      "color": "ORANGE"
+    },
+    "landmarks": {
+      "cima_de_las_sierras": {
+        "name": "Cima de las Sierras",
+        "x": -45,
+        "z": -45,
+        "visit": [
+          -20,
+          -45
+        ]
+      },
+      "lago_san_roque": {
+        "name": "Lago San Roque",
+        "x": 60,
+        "z": 60,
+        "visit": [
+          60,
+          36
+        ]
+      },
+      "manzana_jesuitica": {
+        "name": "Manzana Jesuítica",
+        "x": 0,
+        "z": -30,
+        "visit": [
+          0,
+          -20
+        ]
+      }
+    }
+  },
+  "mendoza": {
+    "spawn": [
+      0,
+      8
+    ],
+    "return_portal": {
+      "x": 0,
+      "z": 14,
+      "axis": "x",
+      "color": "PURPLE"
+    },
+    "landmarks": {
+      "vinedos": {
+        "name": "Viñedos de Mendoza",
+        "x": 68,
+        "z": 10,
+        "visit": [
+          68,
+          0
+        ]
+      },
+      "cima_de_los_andes": {
+        "name": "Los Andes",
+        "x": -60,
+        "z": -45,
+        "visit": [
+          -18,
+          -45
+        ]
+      },
+      "bodega": {
+        "name": "Bodega",
+        "x": -3,
+        "z": -29,
+        "visit": [
+          -3,
+          -18
+        ]
+      }
+    }
+  },
+  "misiones": {
+    "spawn": [
+      0,
+      8
+    ],
+    "return_portal": {
+      "x": 0,
+      "z": 14,
+      "axis": "x",
+      "color": "GREEN"
+    },
+    "landmarks": {
+      "cataratas": {
+        "name": "Cataratas del Iguazú",
+        "x": 0,
+        "z": 100,
+        "visit": [
+          0,
+          88
+        ]
+      }
+    }
   }
 }

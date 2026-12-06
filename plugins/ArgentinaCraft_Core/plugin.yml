@@ -59,7 +59,7 @@ commands:
 
   acbuild:
     description: "Construye un mundo (HUB o provincia) de forma procedural"
-    usage: "/acbuild <hub|buenos_aires>"
+    usage: "/acbuild <hub|buenos_aires|cordoba|mendoza|misiones>"
     permission: argentinacraft.admin
   acprobe:
     description: "Consulta un bloque (verificación de construcciones)"

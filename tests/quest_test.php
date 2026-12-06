@@ -25,8 +25,10 @@ $cat = new Catalog($docs, $ach, $layout);
 check("el contenido real no tiene errores de validación", $cat->errors() === []);
 if ($cat->errors() !== []) { print_r($cat->errors()); }
 check("misiones de Buenos Aires disponibles", $cat->isAvailable("ba_welcome") && $cat->isAvailable("ba_obelisco") && $cat->isAvailable("ba_explorer") && $cat->isAvailable("ba_hidden_mate"));
-check("misiones de provincias sin construir NO disponibles", !$cat->isAvailable("cba_sierras") && !$cat->isAvailable("mza_andes"));
-echo "      (no disponibles: " . implode(", ", array_keys(array_filter($cat->quests(), fn($q, $id) => !$cat->isAvailable($id), ARRAY_FILTER_USE_BOTH))) . ")\n";
+check("las 15 misiones están disponibles (4 provincias construidas)", count(array_filter(array_keys($cat->quests()), fn($id) => $cat->isAvailable($id))) === 15);
+$noCba = $layout; unset($noCba["cordoba"]);
+$catNo = new Catalog($docs, $ach, $noCba);
+check("provincia sin construir: sus misiones NO disponibles", !$catNo->isAvailable("cba_sierras") && $catNo->isAvailable("mza_andes"));
 
 // ---- Validación: contenido roto se detecta
 $bad = ["x" => ["quests" => [
@@ -79,6 +81,27 @@ $sec = $layout["buenos_aires"]["secrets"]["hidden_mate_statue"];
 check("secreto no aparece en la lista para el jugador", !array_filter($eng->active($X, false), fn($q) => $q["id"] === "ba_hidden_mate"));
 $m = $eng->onPosition($X, "buenos_aires", (float) $sec["x"], (float) $sec["z"]);
 check("encontrar el secreto da el logro y las monedas", has($m, "Mate") && in_array("mate_secret_found", $db->achievements($X), true));
+
+// ---- Altura mínima (cima) y caminata larga
+$H = "500"; $db->touchPlayer($H, "Alpinista");
+$cim = $cat->landmark("cima_de_las_sierras");
+$eng->onArrive($H, "cordoba");
+check("al pie de la sierra (altura 1) NO cumple la cima", $eng->onPosition($H, "cordoba", $cim["x"], $cim["z"], null, 1.0) === [] && !$db->questDone($H, "cba_sierras"));
+check("en el aire pero lejos del centro NO cumple", $eng->onPosition($H, "cordoba", $cim["x"] + 30, $cim["z"], null, 20.0) === [] && !$db->questDone($H, "cba_sierras"));
+check("arriba de la sierra (altura 20) cumple", has($eng->onPosition($H, "cordoba", $cim["x"], $cim["z"], null, 20.0), "Misión cumplida") && $db->questDone($H, "cba_sierras"));
+$and = $cat->landmark("cima_de_los_andes");
+$eng->onArrive($H, "mendoza");
+check("Andes: altura 20 no alcanza (pide 28)", $eng->onPosition($H, "mendoza", $and["x"], $and["z"], null, 20.0) === [] && !$db->questDone($H, "mza_andes"));
+check("Andes: altura 30 cumple", has($eng->onPosition($H, "mendoza", $and["x"], $and["z"], null, 30.0), "Misión cumplida"));
+$eng->onArrive($H, "misiones");
+for ($i = 0; $i < 99; $i++) { $eng->onWalk($H, "misiones", 5.0); }
+check("495 de 500 m: sendero en la selva todavía no", !$db->questDone($H, "mis_jungle_walk"));
+$eng->onWalk($H, "misiones", 5.0);
+check("500 m: sendero cumplido", $db->questDone($H, "mis_jungle_walk"));
+$cat1 = $cat->landmark("cataratas");
+check("cataratas se cumple al llegar", has($eng->onPosition($H, "misiones", $cat1["x"], $cat1["z"]), "Cataratas") && $db->questDone($H, "mis_iguazu"));
+$eng->evaluateAchievements($H);
+check("las 4 provincias con sello dan el logro de todas las provincias", (function() use ($db, $eng, $H) { foreach (["buenos_aires","cordoba","mendoza","misiones"] as $p) { $db->addStamp($H, $p); } $eng->evaluateAchievements($H); return in_array("all_provinces", $db->achievements($H), true); })());
 
 // ---- Anti-duplicación y persistencia
 $coins = $db->coins($X);

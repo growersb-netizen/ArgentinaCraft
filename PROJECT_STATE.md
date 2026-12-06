@@ -29,6 +29,10 @@
 - Tests: `tests/quest_test.php` (≈40 checks sin servidor), smoke ampliado (estatua secreta, carga de contenido).
 - Aviso del motor al arrancar: RakNet "obsoleto"; NetherNet no disponible (falta ext-webrtc). Hay que confirmar con un cliente real que conecta bien.
 
+## Provincias, protección, menús, tienda (2026-12-06)
+- Los 5 mundos (HUB + 4 provincias) se construyen con `/acbuild <mundo>`; mundo libre `libre` (creativo, se crea solo).
+- Protección, menús por formulario, quioscos del HUB y tienda cosmética: implementados, **sin prueba con cliente real**.
+
 ## NO hecho (ver REQUIREMENTS_MATRIX.md)
 Arranque del motor, mundos, SQLite, anti-farmeo, quests, NPCs, portales, tienda, logros reales, protección, CI de tests, despliegue en servidor.
 

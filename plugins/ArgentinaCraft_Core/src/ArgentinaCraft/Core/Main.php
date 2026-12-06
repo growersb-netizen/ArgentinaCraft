@@ -33,6 +33,7 @@ use pocketmine\world\Position;
 use ArgentinaCraft\Core\Build\BuildRunner;
 use ArgentinaCraft\Core\Build\HubBlueprint;
 use ArgentinaCraft\Core\Build\BuenosAiresBlueprint;
+use ArgentinaCraft\Core\Build\ProvinceBlueprints;
 use ArgentinaCraft\Core\Portal\PortalManager;
 use ArgentinaCraft\Core\Quest\Catalog;
 use ArgentinaCraft\Core\Quest\Engine;
@@ -214,7 +215,8 @@ class Main extends PluginBase implements Listener {
             $id = PlayerId::of($player);
             $world = $player->getWorld()->getFolderName();
             $this->tell($player, $this->engine->onWalk($id, $world, hypot($to->x - $from->x, $to->z - $from->z)));
-            $this->tell($player, $this->engine->onPosition($id, $world, $to->x, $to->z));
+            $groundY = $player->getWorld()->getSpawnLocation()->getFloorY() - 1;
+            $this->tell($player, $this->engine->onPosition($id, $world, $to->x, $to->z, null, $to->y - $groundY));
         }
     }
 
@@ -652,8 +654,9 @@ class Main extends PluginBase implements Listener {
             return true;
         }
         $world = $this->getServer()->getWorldManager()->getWorldByName($name);
-        if (!isset($layout[$name]) || !is_array($layout[$name]) || $world === null || !in_array($name, ["hub", "buenos_aires"], true)) {
-            $sender->sendMessage(TF::YELLOW . "Uso: /acbuild <hub|buenos_aires>");
+        $buildable = array_merge(["hub", "buenos_aires"], ProvinceBlueprints::WORLDS);
+        if (!isset($layout[$name]) || !is_array($layout[$name]) || $world === null || !in_array($name, $buildable, true)) {
+            $sender->sendMessage(TF::YELLOW . "Uso: /acbuild <" . implode("|", $buildable) . ">");
             return true;
         }
 
@@ -664,11 +667,17 @@ class Main extends PluginBase implements Listener {
                 $groundY = $gy;
                 return HubBlueprint::ops($gy, $layout["hub"]);
             };
-        } else {
+        } elseif ($name === "buenos_aires") {
             $bounds  = BuenosAiresBlueprint::bounds();
             $factory = function (int $gy) use ($layout, &$groundY): \Generator {
                 $groundY = $gy;
                 return BuenosAiresBlueprint::ops($gy, $layout["buenos_aires"]);
+            };
+        } else {
+            $bounds  = ProvinceBlueprints::bounds($name);
+            $factory = function (int $gy) use ($layout, $name, &$groundY): \Generator {
+                $groundY = $gy;
+                return ProvinceBlueprints::ops($name, $gy, $layout[$name]);
             };
         }
 

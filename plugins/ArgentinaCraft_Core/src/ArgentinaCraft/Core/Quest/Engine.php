@@ -69,12 +69,13 @@ final class Engine {
         return $this->handle($xuid, fn(array $s): bool => $s["type"] === "arrive_in_world" && $s["world"] === $world);
     }
 
-    /** Posición actual (tras caminar o teletransportarse). @return list<string> */
-    public function onPosition(string $xuid, string $world, float $x, float $z, ?string $date = null): array {
+    /** Posición actual (tras caminar o teletransportarse). $height = bloques sobre el suelo. @return list<string> */
+    public function onPosition(string $xuid, string $world, float $x, float $z, ?string $date = null, float $height = 1.0): array {
         $msgs = $this->handle($xuid, fn(array $s): bool =>
             in_array($s["type"], ["reach_location", "find_secret"], true)
             && $s["world"] === $world
-            && hypot($x - $s["x"], $z - $s["z"]) <= $s["radius"]);
+            && hypot($x - $s["x"], $z - $s["z"]) <= $s["radius"]
+            && $height >= ($s["min_height"] ?? 0.0));
         return array_merge($msgs, $this->dailyCheck($xuid, $world, $x, $z, $date));
     }
 

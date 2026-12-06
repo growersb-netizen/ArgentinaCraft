@@ -29,12 +29,21 @@ checks() {
   # puntos de llegada: spawns y landmarks (visit de layout.json)
   standable hub 0 10; standable buenos_aires 0 8; standable buenos_aires 0 8; standable buenos_aires 0 -14
   standable buenos_aires 0 90; standable buenos_aires -70 40; standable buenos_aires 85 55
+  # Córdoba, Mendoza, Misiones
+  expect cordoba -45 24 -45 "Sea Lantern"; solid cordoba 60 3 60; expect cordoba 0 -20 4 Air
+  expect mendoza -60 40 -45 "Sea Lantern"; solid mendoza 40 4 0; expect mendoza 44 4 0 Air
+  solid misiones 4 10 107; solid misiones 0 3 50
+  for w in cordoba mendoza misiones; do standable $w 0 8; done
+  standable cordoba -20 -45; standable cordoba 60 36; standable cordoba 0 -20
+  standable mendoza 68 0; standable mendoza -18 -45; standable mendoza -3 -18
+  standable misiones 0 88
 }
-rm -rf "$RT/worlds/hub" "$RT/worlds/buenos_aires"
+rm -rf "$RT/worlds/hub" "$RT/worlds/buenos_aires" "$RT/worlds/cordoba" "$RT/worlds/mendoza" "$RT/worlds/misiones"
 start
-cmd "acbuild hub" 15; cmd "acbuild buenos_aires" 30
+cmd "acbuild hub" 15; cmd "acbuild buenos_aires" 30; cmd "acbuild cordoba" 30; cmd "acbuild mendoza" 30; cmd "acbuild misiones" 30
 clean | grep -q "Construcción de hub lista" || { echo "  FALLA: hub no se construyó"; FAIL=1; }
 clean | grep -q "Construcción de buenos_aires lista" || { echo "  FALLA: buenos_aires no se construyó"; FAIL=1; }
+for w in cordoba mendoza misiones; do clean | grep -q "Construcción de $w lista" || { echo "  FALLA: $w no se construyó"; FAIL=1; }; done
 clean | grep -q "ArgentinaCraft Core listo" || { echo "  FALLA: el plugin no arrancó"; FAIL=1; }
 clean | grep -q "errores de contenido: 0" || { echo "  FALLA: el contenido tiene errores de validación o no cargó"; FAIL=1; }
 clean | grep -q "Tienda: 4 artículos" && echo "  OK   tienda cargada" || { echo "  FALLA: tienda no cargó"; FAIL=1; }

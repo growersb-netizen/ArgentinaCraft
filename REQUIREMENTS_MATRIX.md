@@ -12,7 +12,7 @@
 | Cooldowns / autosave | no | no | ❌ |
 | HUB construido (plaza, bandera, cartel, 4 portales, 4 quioscos) | Build/HubBlueprint + layout.json | tests/smoke_build.sh (18 checks, incluye reinicio) | ✅ construido; ❌ sin NPCs ni teletransporte por pad |
 | Buenos Aires (Plaza de Mayo, Casa Rosada, Av. 9 de Julio, Obelisco, Caminito, La Bombonera) | Build/BuenosAiresBlueprint | tests/smoke_build.sh | ✅ construido; ❌ sin NPCs/misiones |
-| Córdoba, Misiones, Mendoza | no | no | ❌ vacíos |
+| Córdoba (sierra, Lago San Roque, Manzana Jesuítica), Mendoza (Andes, viñedos, bodega), Misiones (selva, Cataratas del Iguazú) | Build/ProvinceBlueprints | tests/smoke_build.sh (bloques clave, puntos de llegada, reinicio) | ✅ construidos (estilo simple, bloques); 🟡 sin recorrido con cliente real |
 | Recorribilidad sin quedar atrapado | spawns sobre suelo | solo verificación de suelo en spawns | 🟡 falta recorrido real con cliente |
 | Portales físicos | arcos + pads construidos | verificados bloques | 🟡 el teletransporte por pad está implementado y testeado por geometría; falta probarlo con un cliente real |
 | Carteles con nombre de provincia | no (fuente sin letras) | no | ❌ |
@@ -66,3 +66,8 @@ Economía: ya no se pagan monedas por teletransportarse; las pagan misiones y lo
 | Tienda solo cosmética (4 artículos de economy.json), una compra por artículo, saldo atómico | ✅ lógica | tests/unit_test.php (compra, saldo, duplicado, reinicio) |
 | Quioscos con rótulos/hologramas | ❌ no hay (solo bloques de color) | |
 | NPCs como entidades | ❌ no implementado: se usan quioscos tocables. Evaluar entidades tras probar con cliente | |
+
+## Actualización 2026-12-06 — Las 4 provincias
+- Las 15 misiones están disponibles. Misiones de cima exigen **altura** (`min_height`): subir de verdad, no solo teletransportarse al pie. Cubierto por tests/quest_test.php.
+- Cada provincia: plaza de llegada, arco de regreso al HUB, landmarks con punto de llegada libre (verificado en el smoke).
+- Limitaciones honestas: el agua de lago y cascadas es estática (sin animación de flujo); sin rótulos con el nombre de cada lugar; estética de bloques simple.

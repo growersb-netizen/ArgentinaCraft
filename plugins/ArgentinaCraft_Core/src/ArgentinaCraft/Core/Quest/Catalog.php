@@ -164,21 +164,21 @@ final class Catalog {
         return null;
     }
 
-    /** @return array{x:float,z:float,radius:float}|null */
+    /** @return array{x:float,z:float,radius:float,min_height:float}|null */
     private function area(array $s, string $world, string $type): ?array {
         if ($type === "find_secret") {
             $sec = $this->layout[$world]["secrets"][$s["secret_id"] ?? ""] ?? null;
-            return $sec === null ? null : ["x" => (float) $sec["x"], "z" => (float) $sec["z"], "radius" => (float) ($sec["radius"] ?? 3)];
+            return $sec === null ? null : ["x" => (float) $sec["x"], "z" => (float) $sec["z"], "radius" => (float) ($sec["radius"] ?? 3), "min_height" => 0.0];
         }
         if (isset($s["landmark"])) {
             $lm = $this->landmark((string) $s["landmark"]);
             if ($lm === null) {
                 return null;
             }
-            return ["x" => $lm["x"], "z" => $lm["z"], "radius" => (float) ($s["radius"] ?? 12)];
+            return ["x" => $lm["x"], "z" => $lm["z"], "radius" => (float) ($s["radius"] ?? 12), "min_height" => (float) ($s["min_height"] ?? 0)];
         }
         if (isset($s["location"]["x"], $s["location"]["z"])) {
-            return ["x" => (float) $s["location"]["x"], "z" => (float) $s["location"]["z"], "radius" => (float) ($s["location"]["radius"] ?? 12)];
+            return ["x" => (float) $s["location"]["x"], "z" => (float) $s["location"]["z"], "radius" => (float) ($s["location"]["radius"] ?? 12), "min_height" => (float) ($s["min_height"] ?? 0)];
         }
         return null;
     }
