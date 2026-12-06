@@ -1,6 +1,6 @@
 # ADR 0001 — Motor del servidor
 
-**Fecha:** 2026-12-06 · **Estado:** provisional (falta prueba de arranque y conexión)
+**Fecha:** 2026-12-06 · **Estado:** confirmado para arranque (2026-12-06); falta prueba con cliente real
 
 ## Hechos verificados hoy
 - `pmmp/PocketMine-MP` está en fin de soporte (README oficial: nadie del equipo actualizará para nuevas versiones de Minecraft).
@@ -20,3 +20,6 @@ Axolotl-PM por compatibilidad con la API del plugin PHP existente (`api: 5.x`). 
 4. El hash del PHAR es trust-on-first-use; falta contrastarlo con un checksum publicado.
 
 Fallback si falla: BDS oficial + Script API (el BP en `legacy/bds-reference/` es el punto de partida).
+
+## Verificación 2026-12-06
+Arranque OK en x86_64 con `pm5-php-8.3-latest` (sha256 `d20707e7…2af95`). El PHAR release reporta Axolotl-PM 5.52.0. Ping RakNet: MC 1.26.60, protocolo 2225. Hashes siguen siendo trust-on-first-use.

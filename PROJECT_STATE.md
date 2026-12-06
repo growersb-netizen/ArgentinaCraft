@@ -1,6 +1,6 @@
 # PROJECT_STATE — ArgentinaCraft (2026-12-06)
 
-**Estado real: pre-alfa. NO está en producción y no se probó el arranque del motor.**
+**Estado real: pre-alfa. NO está en producción. El motor arranca y responde por red (verificado); falta contenido, lógica del plugin y prueba con cliente real.**
 
 ## Hecho en esta etapa
 - Motor elegido (provisional): Axolotl-PM 5.52.1 → docs/decisions/0001-motor.md
@@ -8,10 +8,15 @@
 - Plugin empaquetable como PHAR (`scripts/build-plugin.sh`, probado: genera el PHAR con plugin.yml, config.yml y Main.php). Config movida a `resources/`.
 - `server.properties`/`pocketmine.yml` con claves reales, `xbox-auth=true`.
 
+## Verificado el 2026-12-06 (Linux x86_64)
+- Axolotl-PM 5.52.0 + PHP 8.3 oficial de pmmp (todas las extensiones presentes) arrancan con `scripts/start.sh`.
+- Carga el plugin PHAR y crea/carga los 5 mundos. Autenticación Xbox activa.
+- Ping RakNet local: MOTD correcto, MC 1.26.60, protocolo 2225.
+- Bugs hallados y corregidos: `enable-ipv6` rompía el arranque sin IPv6; php.ini con opcache inexistente.
+
 ## NO hecho (ver REQUIREMENTS_MATRIX.md)
 Arranque del motor, mundos, SQLite, anti-farmeo, quests, NPCs, portales, tienda, logros reales, protección, CI de tests, despliegue en servidor.
 
 ## Bloqueos
-1. Ejecutar el PHAR descargado fue denegado por el clasificador de permisos de la sesión; hace falta autorización explícita.
-2. Falta el binario PHP con extensiones del motor (origen y verificación sin resolver).
-3. No hay servidor Linux accesible ni credenciales; el despliegue real requiere que Noah provea acceso.
+1. Prueba con cliente Bedrock real: requiere el dispositivo de Noah.
+2. Sin servidor Linux accesible ni credenciales: despliegue real pendiente. No se asume Oracle Free Tier.

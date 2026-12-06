@@ -21,7 +21,7 @@ if [ ! -f "$PHAR" ] || [ "$(sha256sum "$PHAR" | cut -d' ' -f1)" != "$ENGINE_PHAR
 fi
 
 # 2) Config: copia SOLO si no existe (nunca pisa cambios del operador).
-for f in server.properties pocketmine.yml ops.txt; do
+for f in server.properties pocketmine.yml ops.txt php.ini; do
   [ -f "$RT/$f" ] || cp "$ROOT/server/$f" "$RT/$f"
 done
 
