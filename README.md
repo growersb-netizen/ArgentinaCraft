@@ -27,10 +27,10 @@ ArgentinaCraft es un servidor de turismo virtual donde los jugadores pueden:
 
 | Provincia | Landmarks | Estado |
 |-----------|-----------|--------|
-| 🏙️ Buenos Aires | Obelisco, Caminito, La Bombonera | ✅ Lista |
-| 🏔️ Córdoba | Sierras, Villa Carlos Paz, Lagos | ✅ Estructurada |
-| 🌿 Misiones | Cataratas del Iguazú, Selva | ✅ Estructurada |
-| 🍇 Mendoza | Viñedos, Andes, Aconcagua | ✅ Estructurada |
+| 🏙️ Buenos Aires | Obelisco, Caminito, La Bombonera | Construida por script (sin probar con cliente real) |
+| 🏔️ Córdoba | Sierras, Villa Carlos Paz, Lagos | Construida por script (sin probar con cliente real) |
+| 🌿 Misiones | Cataratas del Iguazú, Selva | Construida por script (sin probar con cliente real) |
+| 🍇 Mendoza | Viñedos, Andes, Aconcagua | Construida por script (sin probar con cliente real) |
 
 ---
 
@@ -48,10 +48,10 @@ ArgentinaCraft es un servidor de turismo virtual donde los jugadores pueden:
 ### Para Administradores:
 ```bash
 # Ver documentación completa
-docs/INSTALLATION.md      ← Instalación
-docs/SERVER_SETUP.md      ← Configuración
-docs/ATERNOS_SETUP.md     ← Deploy en Aternos (Fase 1)
-docs/ORACLE_DEPLOYMENT.md ← Deploy en Oracle (Fase 2)
+docs/DEPLOYMENT.md  ← Cómo desplegar (VPS o panel Pterodactyl)
+docs/RUNBOOK.md     ← Operación diaria, backups, problemas
+docs/HOSTING.md     ← Opciones de hosting evaluadas
+(el resto de docs/ es histórico; ver el aviso al inicio de cada uno)
 ```
 
 ---
@@ -103,46 +103,18 @@ ArgentinaCraft/
 
 | Componente | Tecnología |
 |-----------|-----------|
-| Servidor | PocketMine-MP 5.x |
+| Servidor | Axolotl-PM 5.52 (fork de PocketMine) |
 | Plataforma | Minecraft Bedrock Edition |
-| Lenguaje (Server) | PHP 8.2 |
+| Lenguaje (Server) | PHP 8.3 |
 | Lenguaje (Addon) | JavaScript (GameTest API) |
-| Hosting Fase 1 | Aternos (Gratis) |
-| Hosting Fase 2 | Oracle Cloud Free Tier |
+| Hosting | Pendiente de decisión (ver docs/HOSTING.md) |
 | Compatibilidad | Android, iOS, Windows, Tablets |
 
 ---
 
 ## 🗓️ Roadmap
 
-### ✅ Semana 1 — MVP Foundation
-- [x] Servidor Bedrock funcional
-- [x] Plugin principal (ArgentinaCraft_Core)
-- [x] Sistema de provincias y teleporte
-- [x] Sistema de pasaporte
-- [x] NPCs turísticos con diálogos
-- [x] Sistema de economía (monedas)
-- [x] Sistema de logros
-- [x] Documentación completa
-
-### 🔄 Semana 2 — Gameplay Systems
-- [ ] Construir HUB físico (ArgentinaCraft Plaza)
-- [ ] Construir Buenos Aires con landmarks
-- [ ] Sistema de quests activo
-- [ ] Portales funcionales en HUB
-- [ ] Música ambiental por provincia
-
-### 📋 Semana 3 — Expansión
-- [ ] Construir Córdoba
-- [ ] Construir Misiones con Cataratas
-- [ ] Construir Mendoza
-- [ ] Sistema de transporte
-
-### 📋 Semana 4 — Advanced Systems
-- [ ] Tienda cosmética
-- [ ] Mapa interactivo
-- [ ] Sistema de misiones diarias
-- [ ] Pipeline de expansión con IA
+Ver [ROADMAP.md](ROADMAP.md) y [REQUIREMENTS_MATRIX.md](REQUIREMENTS_MATRIX.md) para el estado real, y [CHANGELOG.md](CHANGELOG.md).
 
 ---
 

@@ -1,3 +1,5 @@
+> ⚠️ **DOCUMENTO HISTÓRICO (revisado 2026-12-06).** Fue escrito antes de definir el motor actual (Axolotl-PM, ver `docs/decisions/0001-motor.md`) y puede mencionar Aternos, Bedrock Dedicated Server o pasos no verificados. La guía vigente es `docs/DEPLOYMENT.md` y `docs/RUNBOOK.md`. No seguir este documento sin contrastarlo.
+
 # 💾 ArgentinaCraft — Sistema de Backups
 
 ---

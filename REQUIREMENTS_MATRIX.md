@@ -71,3 +71,7 @@ Economía: ya no se pagan monedas por teletransportarse; las pagan misiones y lo
 - Las 15 misiones están disponibles. Misiones de cima exigen **altura** (`min_height`): subir de verdad, no solo teletransportarse al pie. Cubierto por tests/quest_test.php.
 - Cada provincia: plaza de llegada, arco de regreso al HUB, landmarks con punto de llegada libre (verificado en el smoke).
 - Limitaciones honestas: el agua de lago y cascadas es estática (sin animación de flujo); sin rótulos con el nombre de cada lugar; estética de bloques simple.
+
+
+## Documentación (2026-12-06)
+- DEPLOYMENT.md, RUNBOOK.md, CHANGELOG.md, ROADMAP.md y CI (`.github/workflows/ci.yml`) agregados; sin probar el CI en GitHub todavía. Docs viejos marcados como históricos. README corregido (sin afirmar producción).
