@@ -62,3 +62,4 @@ releases/*.phar
 
 # Config local de Claude Code (permisos personales)
 .claude/settings.local.json
+releases/*.zip
