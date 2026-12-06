@@ -91,3 +91,8 @@ SHA `0e7db7ad49987b5ef10bb10e857c4b06c093c200`. Comparado con `d635342` y contra
 - **AC-01 P0 abierto.** El diff no cambia la configuración base de whitelist. Pendiente verificar las reglas de admisión del host y el rechazo de una cuenta autenticada excluida.
 
 El servidor informado está en operación. El piloto no está aprobado. Próxima comparación desde `0e7db7ad49987b5ef10bb10e857c4b06c093c200`.
+
+
+### Seguimiento de AC-15 — Control desde el celular
+
+La rama de Claude continúa en `0e7db7ad49987b5ef10bb10e857c4b06c093c200`. El usuario confirmó que la captura de Minecraft por datos móviles, con descarga de packs en curso (2 de 24), corresponde a otro servidor agregado manualmente. Ese control confirma que el celular puede avanzar hasta la descarga de recursos en un servidor externo. El usuario informa que ArgentinaCraft sigue sin admitir una sesión desde los dispositivos probados. El control acota el fallo a la conexión con el destino actual, con causa abierta. Falta correlacionar en una misma captura el intento del jugador y la consulta externa, y verificar un ingreso autenticado desde el dispositivo físico del piloto. AC-15 P0 permanece abierto.
