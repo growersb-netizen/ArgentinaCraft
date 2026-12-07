@@ -4,7 +4,7 @@ Fecha UTC: 2026-12-06. Rama de Claude: `ccr-131f7125-74va7n`. SHA auditado: `5f6
 
 ## Último ciclo
 
-Último SHA auditado: `0e7db7ad49987b5ef10bb10e857c4b06c093c200`. Rama de Claude: `ccr-131f7125-74va7n`. Ver ciclo 5.
+Último SHA auditado: `cd0f10e1f9b05ac4d43bfa93cb405435d96d0304`. Rama de Claude: `ccr-131f7125-74va7n`. Ver ciclo 6.
 
 ## Dictamen
 
@@ -96,3 +96,13 @@ El servidor informado está en operación. El piloto no está aprobado. Próxima
 ### Seguimiento de AC-15 — Control desde el celular
 
 La rama de Claude continúa en `0e7db7ad49987b5ef10bb10e857c4b06c093c200`. El usuario confirmó que la captura de Minecraft por datos móviles, con descarga de packs en curso (2 de 24), corresponde a otro servidor agregado manualmente. Ese control confirma que el celular puede avanzar hasta la descarga de recursos en un servidor externo. El usuario informa que ArgentinaCraft sigue sin admitir una sesión desde los dispositivos probados. El control acota el fallo a la conexión con el destino actual, con causa abierta. Falta correlacionar en una misma captura el intento del jugador y la consulta externa, y verificar un ingreso autenticado desde el dispositivo físico del piloto. AC-15 P0 permanece abierto.
+
+
+## Ciclo 6 — Diagnóstico de transporte Bedrock
+
+SHA `cd0f10e1f9b05ac4d43bfa93cb405435d96d0304`, comparado con `0e7db7a`. La matriz mantiene AC-15 abierto y declara que el diagnóstico todavía no se ejecutó en el VPS. Pasaron `bash -n scripts/diag.sh` y `python3 -m py_compile scripts/diag_rak.py`. La prueba del resumen con una trama sintética aislada falló según el criterio de distinguir una solicitud de una sesión conectada. No se capturó tráfico real ni se modificó el VPS.
+
+- **AC-16 P2, abierto.** `scripts/diag_rak.py:37-39` imprime «llegó a conexión real» con solo un `OpenConnectionRequest1` entrante. Reproduje el resultado con una trama IPv4 UDP al puerto 19132, sin ninguna respuesta ni paquete posterior. Puede inducir a diagnosticar autenticación o versión antes de completar el intercambio RakNet. Distinguir solicitud observada, respuesta y etapas posteriores, y reservar ingreso confirmado para un evento del servicio o el cliente. Verificación de corrección pendiente.
+- **AC-15 P0, abierto.** El estado de proyecto registra el error Terracotta / InitialConnection-149 en Android 1.26.66 y acceso HTTP al VPS reportado desde el celular. HTTP acredita alcance TCP para esa prueba. Sigue pendiente correlacionar el intento UDP con una consulta externa simultánea y validar una sesión autenticada desde el dispositivo físico de Noah. La observación local de que falta WebRTC no verifica por sí sola el transporte activo del VPS ni la causa del fallo.
+
+Próxima comparación desde `cd0f10e1f9b05ac4d43bfa93cb405435d96d0304`.
