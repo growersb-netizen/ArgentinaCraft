@@ -1,0 +1,80 @@
+# Matriz de requerimientos (estado real al 2026-12-06)
+
+| Funcionalidad | Implementación | Pruebas | Estado |
+|---|---|---|---|
+| Motor arranca | scripts/install+start | arranque real en Linux x86_64 (2026-12-06): `¡Listo (1.0s)!`, apagado limpio | ✅ verificado |
+| Servidor responde por red | RakNet UDP 19132 | ping RakNet local devuelve MOTD, MC 1.26.60, protocolo 2225 | ✅ verificado (sin cliente real) |
+| Conexión de cliente real (Android/iOS/Windows) | — | requiere dispositivo de Noah | ⏳ pendiente |
+| Autenticación Xbox | server.properties | ninguna | 🟡 configurado |
+| Plugin como PHAR | scripts/build-plugin.sh | PHAR generado y `Cargando ArgentinaCraft_Core v1.0.0` en el motor | ✅ carga (funcionalidad aún sin probar con jugador) |
+| Persistencia SQLite | no | no | ❌ |
+| Anti-farmeo monedas | no (bug vigente en Main.php) | no | ❌ |
+| Cooldowns / autosave | no | no | ❌ |
+| HUB construido (plaza, bandera, cartel, 4 portales, 4 quioscos) | Build/HubBlueprint + layout.json | tests/smoke_build.sh (18 checks, incluye reinicio) | ✅ construido; ❌ sin NPCs ni teletransporte por pad |
+| Buenos Aires (Plaza de Mayo, Casa Rosada, Av. 9 de Julio, Obelisco, Caminito, La Bombonera) | Build/BuenosAiresBlueprint | tests/smoke_build.sh | ✅ construido; ❌ sin NPCs/misiones |
+| Córdoba (sierra, Lago San Roque, Manzana Jesuítica), Mendoza (Andes, viñedos, bodega), Misiones (selva, Cataratas del Iguazú) | Build/ProvinceBlueprints | tests/smoke_build.sh (bloques clave, puntos de llegada, reinicio) | ✅ construidos (estilo simple, bloques); 🟡 sin recorrido con cliente real |
+| Recorribilidad sin quedar atrapado | spawns sobre suelo | solo verificación de suelo en spawns | 🟡 falta recorrido real con cliente |
+| Portales físicos | arcos + pads construidos | verificados bloques | 🟡 el teletransporte por pad está implementado y testeado por geometría; falta probarlo con un cliente real |
+| Carteles con nombre de provincia | no (fuente sin letras) | no | ❌ |
+| Pasaporte | texto en chat | no | 🟡 parcial |
+| NPCs | solo JSON | no | ❌ |
+| Quests | solo JSON | no | ❌ |
+| Logros (JSON) | 5 hardcodeados | no | ❌ |
+| Tienda | solo JSON | no | ❌ |
+| Protección / zona libre | no | no | ❌ |
+| Backups | scripts/backup.sh | no probado | 🟡 |
+| systemd / reinicio auto | deployment/systemd | no probado | 🟡 |
+| CI de tests | solo validación JSON/YAML | — | 🟡 |
+| Despliegue en servidor real | — | — | ❌ bloqueado (sin acceso) |
+
+## Actualización 2026-12-06 — SQLite y portales
+| Requisito | Estado | Evidencia |
+|---|---|---|
+| Persistencia SQLite con ID estable (XUID) | ✅ implementado | tests/unit_test.php (reinicio, identidad por ID); smoke: la base se crea al arrancar |
+| Economía: recompensa única por (jugador, motivo), saldo atómico con libro mayor | ✅ | unit_test: duplicados no pagan, tampoco tras reiniciar |
+| Pasaporte (sellos) persistente | ✅ | unit_test |
+| Portales del HUB y de vuelta desde Buenos Aires leen layout.json | 🟡 código + geometría testeada; **sin prueba con cliente real** | unit_test (pads, bordes, altura, spawns fuera de pads) |
+| Provincia no construida: aviso en vez de teletransportar | ✅ código | unit_test (isBuilt) |
+| Landmarks con punto de llegada libre | ✅ | smoke: suelo sólido + 2 bloques de aire en cada punto (detectó la pirámide de Plaza de Mayo) |
+| Mensajes sin cajas ASCII (comandos, bienvenida, pasaporte) | ✅ | revisión de código |
+| Logros desde JSON, misiones, NPCs, tienda, protección | ❌ pendiente | /logros muestra solo provincias visitadas |
+| Tope diario / anti-farmeo por tiempo | ❌ pendiente (hoy cada recompensa es de una sola vez) | |
+
+## Actualización 2026-12-06 — Motor de misiones y logros
+| Requisito | Estado | Evidencia |
+|---|---|---|
+| Catálogo que lee content/quests y achievements y los valida contra layout.json | ✅ | tests/quest_test.php; el servidor loguea "errores de contenido: 0" |
+| Tipos de paso: arrive_in_world, reach_location, find_secret, walk_distance, claim, talk_to_npc | ✅ motor; talk_to_npc **sin NPCs reales todavía** | quest_test (incluye caminata, teletransporte no cuenta, NPC de prueba) |
+| Misiones de provincias sin construir o con NPC inexistente: no disponibles (no rompen nada) | ✅ | quest_test |
+| Progreso persistente por XUID, sin pagos duplicados tras reiniciar | ✅ | quest_test |
+| Logros: por misión y por condición (entrar, sello, cantidad de sellos, monedas) | ✅ | quest_test |
+| Misión del día (hora de Buenos Aires), una vez por día | ✅ | quest_test |
+| Secreto: Estatua del Mate construida y detectable | ✅ | smoke (bloque) + quest_test (lógica) |
+| /misiones y /logros dentro del juego | 🟡 código; sin prueba con cliente real | |
+| Pasos talk_to_npc de Buenos Aires | ❌ quitados del contenido hasta tener NPCs | commit y content/quests/buenos_aires |
+| Recompensas "experience", "title", "stamp" de las misiones | ❌ se ignoran (el validador avisa) | |
+Cambios de contenido: ubicaciones de Buenos Aires por `landmark` (fuente única: layout.json); 2 logros que faltaban (lago_san_roque, vineyard_explorer, con 0 monedas: **valor a decidir**); condiciones agregadas a 7 logros.
+Economía: ya no se pagan monedas por teletransportarse; las pagan misiones y logros.
+
+## Actualización 2026-12-06 — Protección, menús, tienda, mundo libre
+| Requisito | Estado | Evidencia |
+|---|---|---|
+| Protección: nadie rompe/pone bloques ni tira ítems salvo admins (excepto mundo libre) | ✅ código; **sin prueba con cliente real** | revisión de código; el modo aventura del servidor refuerza |
+| Jugadores invulnerables; caer al vacío los devuelve al HUB | ✅ código; sin prueba con cliente | |
+| Mundo libre para construir (creativo, se crea solo si falta) + /libre | ✅ existe y carga; 🟡 sin prueba con cliente | smoke: el mundo existe |
+| Menú principal (/menu) y quioscos del HUB como formularios | 🟡 código; sin prueba con cliente | |
+| Tienda solo cosmética (4 artículos de economy.json), una compra por artículo, saldo atómico | ✅ lógica | tests/unit_test.php (compra, saldo, duplicado, reinicio) |
+| Quioscos con rótulos/hologramas | ❌ no hay (solo bloques de color) | |
+| NPCs como entidades | ❌ no implementado: se usan quioscos tocables. Evaluar entidades tras probar con cliente | |
+
+## Actualización 2026-12-06 — Las 4 provincias
+- Las 15 misiones están disponibles. Misiones de cima exigen **altura** (`min_height`): subir de verdad, no solo teletransportarse al pie. Cubierto por tests/quest_test.php.
+- Cada provincia: plaza de llegada, arco de regreso al HUB, landmarks con punto de llegada libre (verificado en el smoke).
+- Limitaciones honestas: el agua de lago y cascadas es estática (sin animación de flujo); sin rótulos con el nombre de cada lugar; estética de bloques simple.
+
+
+## Documentación (2026-12-06)
+- DEPLOYMENT.md, RUNBOOK.md, CHANGELOG.md, ROADMAP.md y CI (`.github/workflows/ci.yml`) agregados; sin probar el CI en GitHub todavía. Docs viejos marcados como históricos. README corregido (sin afirmar producción).
+- `scripts/provision.sh` (VPS x86_64, idempotente, DRY_RUN) agregado; solo probado en modo simulación. CI en GitHub: verde en f35f6f7.
+- Primer despliegue real (Vultr São Paulo, 2026-12-06): `provision.sh` falló al construir el plugin (php no estaba en PATH y el tar de PHP se extraía en runtime/bin/bin). Corregido en build-plugin.sh y provision.sh; falta repetir el despliegue.
+- AC-15 (conexión del cliente de Noah): abierto. Agregados scripts/diag.sh y scripts/diag_rak.py (solo lectura; sniffer probado con paquetes sintéticos en local, aún no usado en el VPS).

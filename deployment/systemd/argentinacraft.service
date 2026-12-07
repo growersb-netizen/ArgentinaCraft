@@ -1,0 +1,21 @@
+[Unit]
+Description=ArgentinaCraft (Bedrock - Axolotl-PM)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=argentinacraft
+Group=argentinacraft
+WorkingDirectory=/opt/argentinacraft
+ExecStart=/opt/argentinacraft/scripts/start.sh
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/opt/argentinacraft/runtime
+PrivateTmp=true
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

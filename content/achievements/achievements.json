@@ -19,7 +19,10 @@
       "icon": "✈️",
       "hidden": false,
       "reward_coins": 10,
-      "reward_title": null
+      "reward_title": null,
+      "trigger": {
+        "type": "join"
+      }
     },
     {
       "id": "ba_first_visit",
@@ -29,7 +32,11 @@
       "icon": "🏙️",
       "hidden": false,
       "reward_coins": 25,
-      "reward_title": "§6Porteño"
+      "reward_title": "§6Porteño",
+      "trigger": {
+        "type": "stamp",
+        "province": "buenos_aires"
+      }
     },
     {
       "id": "cordoba_first_visit",
@@ -39,7 +46,11 @@
       "icon": "🏔️",
       "hidden": false,
       "reward_coins": 25,
-      "reward_title": "§aCordobés"
+      "reward_title": "§aCordobés",
+      "trigger": {
+        "type": "stamp",
+        "province": "cordoba"
+      }
     },
     {
       "id": "misiones_first_visit",
@@ -49,7 +60,11 @@
       "icon": "🌿",
       "hidden": false,
       "reward_coins": 25,
-      "reward_title": "§2Misionero"
+      "reward_title": "§2Misionero",
+      "trigger": {
+        "type": "stamp",
+        "province": "misiones"
+      }
     },
     {
       "id": "mendoza_first_visit",
@@ -59,7 +74,11 @@
       "icon": "🍇",
       "hidden": false,
       "reward_coins": 25,
-      "reward_title": "§5Mendocino"
+      "reward_title": "§5Mendocino",
+      "trigger": {
+        "type": "stamp",
+        "province": "mendoza"
+      }
     },
     {
       "id": "obelisco_visited",
@@ -119,7 +138,11 @@
       "icon": "🌟",
       "hidden": false,
       "reward_coins": 500,
-      "reward_title": "§6§lGran Explorador"
+      "reward_title": "§6§lGran Explorador",
+      "trigger": {
+        "type": "stamps_count",
+        "count": 4
+      }
     },
     {
       "id": "mate_secret_found",
@@ -139,7 +162,11 @@
       "icon": "💰",
       "hidden": false,
       "reward_coins": 0,
-      "reward_title": "§e§lMillonario Turístico"
+      "reward_title": "§e§lMillonario Turístico",
+      "trigger": {
+        "type": "coins",
+        "min": 500
+      }
     },
     {
       "id": "jungle_walker",
@@ -170,13 +197,58 @@
       "hidden": false,
       "reward_coins": 60,
       "reward_title": null
+    },
+    {
+      "id": "lago_san_roque",
+      "name": "§bLago San Roque",
+      "description": "Visitar el Lago San Roque en Villa Carlos Paz",
+      "category": "landmarks",
+      "icon": "⭐",
+      "hidden": false,
+      "reward_coins": 0,
+      "reward_title": null
+    },
+    {
+      "id": "vineyard_explorer",
+      "name": "§5Explorador de Viñedos",
+      "description": "Recorrer los viñedos de Mendoza",
+      "category": "exploration",
+      "icon": "⭐",
+      "hidden": false,
+      "reward_coins": 0,
+      "reward_title": null
     }
   ],
   "ranks": [
-    {"id": "visitor",    "name": "§7🚶 Visitante",          "required_stamps": 0,  "required_coins": 0},
-    {"id": "novice",     "name": "§f🎒 Explorador Novato",  "required_stamps": 1,  "required_coins": 0},
-    {"id": "tourist",    "name": "§a✈️  Turista Activo",    "required_stamps": 2,  "required_coins": 50},
-    {"id": "expert",     "name": "§b🗺️  Viajero Experto",   "required_stamps": 3,  "required_coins": 200},
-    {"id": "grand",      "name": "§6🌟 Gran Explorador",    "required_stamps": 4,  "required_coins": 500}
+    {
+      "id": "visitor",
+      "name": "§7🚶 Visitante",
+      "required_stamps": 0,
+      "required_coins": 0
+    },
+    {
+      "id": "novice",
+      "name": "§f🎒 Explorador Novato",
+      "required_stamps": 1,
+      "required_coins": 0
+    },
+    {
+      "id": "tourist",
+      "name": "§a✈️  Turista Activo",
+      "required_stamps": 2,
+      "required_coins": 50
+    },
+    {
+      "id": "expert",
+      "name": "§b🗺️  Viajero Experto",
+      "required_stamps": 3,
+      "required_coins": 200
+    },
+    {
+      "id": "grand",
+      "name": "§6🌟 Gran Explorador",
+      "required_stamps": 4,
+      "required_coins": 500
+    }
   ]
 }

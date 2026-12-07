@@ -26,7 +26,7 @@ jobs:
       - name: Validar JSON de quests
         run: |
           echo "🔍 Validando archivos JSON..."
-          for f in $(find quests/ npc/ teleport_system/ achievements/ economy/ -name "*.json"); do
+          for f in $(find content/ -name "*.json"); do
             python3 -c "import json,sys; json.load(open('$f'))" && echo "  ✅ $f" || (echo "  ❌ $f" && exit 1)
           done
           echo "✅ Todos los JSON son válidos"
@@ -44,10 +44,10 @@ jobs:
         run: |
           echo "📁 Verificando estructura del proyecto..."
           REQUIRED_DIRS=(
-            "server" "worlds/hub" "worlds/buenos_aires" "worlds/cordoba"
-            "worlds/misiones" "worlds/mendoza" "plugins/ArgentinaCraft_Core"
-            "npc/dialogues" "quests/buenos_aires" "docs" "teleport_system"
-            "achievements" "economy" "behavior_packs" "resource_packs"
+            "server" "worlds"
+            "plugins/ArgentinaCraft_Core"
+            "content/npc/dialogues" "content/quests/buenos_aires" "docs" "content/teleport_system"
+            "content/achievements" "content/economy" "scripts" "resource_packs"
           )
           for dir in "${REQUIRED_DIRS[@]}"; do
             [ -d "$dir" ] && echo "  ✅ $dir/" || (echo "  ❌ Falta: $dir/" && exit 1)
@@ -85,7 +85,7 @@ jobs:
             server/server.properties \
             server/php.ini \
             plugins/ArgentinaCraft_Core/ \
-            behavior_packs/ \
+            scripts/ \
             resource_packs/ \
             --exclude "*.git*" --exclude "*players*"
 

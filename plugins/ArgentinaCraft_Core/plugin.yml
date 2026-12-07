@@ -36,10 +36,35 @@ commands:
     description: "Ver tus logros de explorador"
     usage: "/logros"
     permission: argentinacraft.achievements
+  misiones:
+    description: "Ver tus misiones"
+    usage: "/misiones"
+    permission: argentinacraft.quests
+  menu:
+    description: "Abrir el menú principal"
+    usage: "/menu"
+    permission: argentinacraft.menu
+  tienda:
+    description: "Abrir la tienda"
+    usage: "/tienda"
+    permission: argentinacraft.economy
+  libre:
+    description: "Ir al mundo libre (construir)"
+    usage: "/libre"
+    permission: argentinacraft.free
   acinfo:
     description: "Información del servidor ArgentinaCraft"
     usage: "/acinfo"
     permission: argentinacraft.info
+
+  acbuild:
+    description: "Construye un mundo (HUB o provincia) de forma procedural"
+    usage: "/acbuild <hub|buenos_aires|cordoba|mendoza|misiones>"
+    permission: argentinacraft.admin
+  acprobe:
+    description: "Consulta un bloque (verificación de construcciones)"
+    usage: "/acprobe <mundo> <x> <y> <z>"
+    permission: argentinacraft.admin
 
 permissions:
   argentinacraft.teleport.hub:
@@ -59,6 +84,15 @@ permissions:
     default: true
   argentinacraft.achievements:
     description: "Ver logros"
+    default: true
+  argentinacraft.quests:
+    description: "Ver misiones"
+    default: true
+  argentinacraft.menu:
+    description: "Menú"
+    default: true
+  argentinacraft.free:
+    description: "Mundo libre"
     default: true
   argentinacraft.info:
     description: "Info del servidor"

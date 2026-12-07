@@ -55,3 +55,11 @@ crash-*.log
 
 # Node modules (si se usa en desarrollo)
 node_modules/
+
+# Runtime generado por scripts/install.sh (mundos, jugadores, logs, backups, phar del motor)
+runtime/
+releases/*.phar
+
+# Config local de Claude Code (permisos personales)
+.claude/settings.local.json
+releases/*.zip

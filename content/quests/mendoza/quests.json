@@ -1,5 +1,5 @@
 {
-  "_comment": "ArgentinaCraft — Misiones de Mendoza",
+  "_comment": "ArgentinaCraft — Misiones de Mendoza Ubicaciones por 'landmark' (ver content/worlds/layout.json). Ubicaciones por 'landmark' (ver content/worlds/layout.json).",
   "_version": "1.0.0",
   "province": "mendoza",
   "quests": [
@@ -16,7 +16,10 @@
           "description": "Llegar a Mendoza"
         }
       ],
-      "rewards": {"coins": 25, "achievement": "mendoza_first_visit"}
+      "rewards": {
+        "coins": 25,
+        "achievement": "mendoza_first_visit"
+      }
     },
     {
       "id": "mza_vineyards",
@@ -27,12 +30,16 @@
         {
           "id": "reach_vineyard",
           "type": "reach_location",
-          "location": {"x": 150, "y": 65, "z": 0, "radius": 20},
           "world": "mendoza",
-          "description": "Llegar a los viñedos"
+          "description": "Llegar a los viñedos",
+          "landmark": "vinedos",
+          "radius": 20
         }
       ],
-      "rewards": {"coins": 50, "achievement": "vineyard_explorer"}
+      "rewards": {
+        "coins": 50,
+        "achievement": "vineyard_explorer"
+      }
     },
     {
       "id": "mza_andes",
@@ -43,12 +50,17 @@
         {
           "id": "reach_andes",
           "type": "reach_location",
-          "location": {"x": -200, "y": 150, "z": 0, "radius": 30},
           "world": "mendoza",
-          "description": "Ver los Andes desde las alturas"
+          "description": "Ver los Andes desde las alturas",
+          "landmark": "cima_de_los_andes",
+          "radius": 8,
+          "min_height": 28
         }
       ],
-      "rewards": {"coins": 80, "achievement": "andes_viewer"}
+      "rewards": {
+        "coins": 80,
+        "achievement": "andes_viewer"
+      }
     }
   ]
 }

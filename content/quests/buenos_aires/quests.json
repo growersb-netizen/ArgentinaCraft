@@ -1,5 +1,5 @@
 {
-  "_comment": "ArgentinaCraft — Misiones de Buenos Aires",
+  "_comment": "ArgentinaCraft — Misiones de Buenos Aires. Ubicaciones por 'landmark' (coordenadas en content/worlds/layout.json). Los pasos talk_to_npc se agregan cuando exista el gestor de NPCs.",
   "_version": "1.0.0",
   "province": "buenos_aires",
   "quests": [
@@ -34,16 +34,11 @@
         {
           "id": "reach_obelisco",
           "type": "reach_location",
-          "location": {"x": 100, "y": 64, "z": 0, "radius": 15},
           "world": "buenos_aires",
           "description": "Llegar al Obelisco",
-          "hint": "§7Usá /landmark obelisco para encontrarlo"
-        },
-        {
-          "id": "talk_to_guide",
-          "type": "talk_to_npc",
-          "npc_id": "obelisco_guide",
-          "description": "Hablar con el Guía del Obelisco"
+          "hint": "§7Usá /landmark obelisco para encontrarlo",
+          "landmark": "obelisco",
+          "radius": 12
         }
       ],
       "rewards": {
@@ -63,16 +58,11 @@
         {
           "id": "reach_caminito",
           "type": "reach_location",
-          "location": {"x": 200, "y": 64, "z": 0, "radius": 15},
           "world": "buenos_aires",
           "description": "Llegar a Caminito",
-          "hint": "§7Usá /landmark caminito"
-        },
-        {
-          "id": "talk_artist",
-          "type": "talk_to_npc",
-          "npc_id": "caminito_artist",
-          "description": "Hablar con el Artista de Caminito"
+          "hint": "§7Usá /landmark caminito",
+          "landmark": "caminito",
+          "radius": 12
         }
       ],
       "rewards": {
@@ -91,10 +81,11 @@
         {
           "id": "reach_bombonera",
           "type": "reach_location",
-          "location": {"x": 300, "y": 64, "z": 0, "radius": 15},
           "world": "buenos_aires",
           "description": "Llegar a La Bombonera",
-          "hint": "§7Usá /landmark la_bombonera"
+          "hint": "§7Usá /landmark la_bombonera",
+          "landmark": "la_bombonera",
+          "radius": 15
         }
       ],
       "rewards": {
@@ -110,7 +101,11 @@
       "category": "completion",
       "chain_next": null,
       "requirement": {
-        "completed_quests": ["ba_obelisco", "ba_caminito", "ba_bombonera"]
+        "completed_quests": [
+          "ba_obelisco",
+          "ba_caminito",
+          "ba_bombonera"
+        ]
       },
       "steps": [
         {

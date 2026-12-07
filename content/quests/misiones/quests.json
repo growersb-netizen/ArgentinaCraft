@@ -1,5 +1,5 @@
 {
-  "_comment": "ArgentinaCraft — Misiones de Misiones",
+  "_comment": "ArgentinaCraft — Misiones de Misiones Ubicaciones por 'landmark' (ver content/worlds/layout.json).",
   "_version": "1.0.0",
   "province": "misiones",
   "quests": [
@@ -16,7 +16,10 @@
           "description": "Llegar a Misiones"
         }
       ],
-      "rewards": {"coins": 25, "achievement": "misiones_first_visit"}
+      "rewards": {
+        "coins": 25,
+        "achievement": "misiones_first_visit"
+      }
     },
     {
       "id": "mis_iguazu",
@@ -27,12 +30,17 @@
         {
           "id": "reach_cataratas",
           "type": "reach_location",
-          "location": {"x": 0, "y": 65, "z": 100, "radius": 30},
           "world": "misiones",
-          "description": "Llegar a las Cataratas del Iguazú"
+          "description": "Llegar a las Cataratas del Iguazú",
+          "landmark": "cataratas",
+          "radius": 30
         }
       ],
-      "rewards": {"coins": 100, "achievement": "iguazu_visited", "stamp": "iguazu"}
+      "rewards": {
+        "coins": 100,
+        "achievement": "iguazu_visited",
+        "stamp": "iguazu"
+      }
     },
     {
       "id": "mis_jungle_walk",
@@ -48,7 +56,10 @@
           "description": "Caminar 500 bloques por la selva"
         }
       ],
-      "rewards": {"coins": 40, "achievement": "jungle_walker"}
+      "rewards": {
+        "coins": 40,
+        "achievement": "jungle_walker"
+      }
     }
   ]
 }

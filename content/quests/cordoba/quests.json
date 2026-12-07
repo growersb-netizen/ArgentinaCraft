@@ -1,5 +1,5 @@
 {
-  "_comment": "ArgentinaCraft — Misiones de Córdoba",
+  "_comment": "ArgentinaCraft — Misiones de Córdoba Ubicaciones por 'landmark' (ver content/worlds/layout.json). Ubicaciones por 'landmark' (ver content/worlds/layout.json).",
   "_version": "1.0.0",
   "province": "cordoba",
   "quests": [
@@ -16,7 +16,10 @@
           "description": "Llegar a Córdoba"
         }
       ],
-      "rewards": {"coins": 25, "achievement": "cordoba_first_visit"}
+      "rewards": {
+        "coins": 25,
+        "achievement": "cordoba_first_visit"
+      }
     },
     {
       "id": "cba_sierras",
@@ -27,12 +30,17 @@
         {
           "id": "reach_peak",
           "type": "reach_location",
-          "location": {"x": 0, "y": 120, "z": 0, "radius": 20},
           "world": "cordoba",
-          "description": "Llegar a la cima de las sierras"
+          "description": "Llegar a la cima de las sierras",
+          "landmark": "cima_de_las_sierras",
+          "radius": 8,
+          "min_height": 16
         }
       ],
-      "rewards": {"coins": 60, "achievement": "sierras_climbed"}
+      "rewards": {
+        "coins": 60,
+        "achievement": "sierras_climbed"
+      }
     },
     {
       "id": "cba_carlos_paz",
@@ -43,12 +51,16 @@
         {
           "id": "reach_lake",
           "type": "reach_location",
-          "location": {"x": 100, "y": 65, "z": 100, "radius": 25},
           "world": "cordoba",
-          "description": "Llegar al lago San Roque"
+          "description": "Llegar al lago San Roque",
+          "landmark": "lago_san_roque",
+          "radius": 25
         }
       ],
-      "rewards": {"coins": 50, "achievement": "lago_san_roque"}
+      "rewards": {
+        "coins": 50,
+        "achievement": "lago_san_roque"
+      }
     }
   ]
 }

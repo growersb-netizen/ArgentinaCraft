@@ -1,21 +1,8 @@
 <?php
 
 /*
- * =============================================================
- * ArgentinaCraft Core — Plugin Principal
- * Sistema de turismo interactivo para Minecraft Bedrock
- * =============================================================
- *
- * Módulos:
- *   - HUB Manager       → gestión de zona central
- *   - Province Manager  → provincias y portales
- *   - NPC Manager       → NPCs turísticos
- *   - Passport System   → sistema de sellos
- *   - Economy           → monedas turísticas
- *   - Quest System      → misiones de exploración
- *   - Achievement System→ logros y rangos
- *   - Teleport System   → teletransporte seguro
- * =============================================================
+ * ArgentinaCraft Core — plugin principal.
+ * Datos de jugadores en SQLite (clave: XUID). Portales y landmarks salen de content/worlds/layout.json.
  */
 
 declare(strict_types=1);
@@ -28,602 +15,750 @@ use pocketmine\event\player\PlayerJoinEvent;
 use pocketmine\event\player\PlayerQuitEvent;
 use pocketmine\event\player\PlayerMoveEvent;
 use pocketmine\event\player\PlayerInteractEvent;
+use pocketmine\event\player\PlayerDropItemEvent;
+use pocketmine\event\block\BlockBreakEvent;
+use pocketmine\event\block\BlockPlaceEvent;
+use pocketmine\event\entity\EntityDamageEvent;
+use pocketmine\player\GameMode;
+use pocketmine\item\StringToItemParser;
+use pocketmine\world\WorldCreationOptions;
+use pocketmine\world\generator\Flat;
+use ArgentinaCraft\Core\Forms\SimpleForm;
 use pocketmine\command\Command;
 use pocketmine\command\CommandSender;
 use pocketmine\player\Player;
 use pocketmine\utils\TextFormat as TF;
+use pocketmine\math\Vector3;
 use pocketmine\world\Position;
+use ArgentinaCraft\Core\Build\BuildRunner;
+use ArgentinaCraft\Core\Build\HubBlueprint;
+use ArgentinaCraft\Core\Build\BuenosAiresBlueprint;
+use ArgentinaCraft\Core\Build\ProvinceBlueprints;
+use ArgentinaCraft\Core\Portal\PortalManager;
+use ArgentinaCraft\Core\Quest\Catalog;
+use ArgentinaCraft\Core\Quest\Engine;
+use ArgentinaCraft\Core\Storage\Database;
+use ArgentinaCraft\Core\Storage\PlayerId;
 
 class Main extends PluginBase implements Listener {
 
-    /** @var array<string, array> Datos de jugadores */
-    private array $playerData = [];
+    private ?Database $db = null;
+    private ?PortalManager $portals = null;
+    private ?Catalog $catalog = null;
+    private ?Engine $engine = null;
+    /** @var array<string,array<string,mixed>> artículos de la tienda por id */
+    private array $shop = [];
+    /** @var array<string,mixed> */
+    private array $layout = [];
 
-    /** @var array<string, array> Provincias registradas */
-    private array $provinces = [];
-
-    /** @var array<string, array> Landmarks registrados */
-    private array $landmarks = [];
-
-    /** @var array<string, array> Posiciones de portales */
-    private array $portals = [];
-
-    // Spawns de provincias (coordenadas del HUB flat)
-    private const HUB_SPAWN = [0, 64, 0];
-
-    // Provincias disponibles
-    private const PROVINCE_DATA = [
-        "buenos_aires" => [
-            "nombre"    => "Buenos Aires",
-            "emoji"     => "🏙️",
-            "color"     => TF::GOLD,
-            "spawn"     => [0, 65, 0],
-            "desc"      => "La capital de Argentina. Ciudad vibrante de cultura y tango.",
-        ],
-        "cordoba" => [
-            "nombre"    => "Córdoba",
-            "emoji"     => "🏔️",
-            "color"     => TF::GREEN,
-            "spawn"     => [0, 65, 0],
-            "desc"      => "Sierras, lagos y la docta ciudad universitaria.",
-        ],
-        "misiones" => [
-            "nombre"    => "Misiones",
-            "emoji"     => "🌿",
-            "color"     => TF::DARK_GREEN,
-            "spawn"     => [0, 65, 0],
-            "desc"      => "Selva subtropical y las majestuosas Cataratas del Iguazú.",
-        ],
-        "mendoza" => [
-            "nombre"    => "Mendoza",
-            "emoji"     => "🍇",
-            "color"     => TF::DARK_PURPLE,
-            "spawn"     => [0, 65, 0],
-            "desc"      => "Viñedos infinitos al pie de los Andes.",
-        ],
+    /** Provincias del juego: clave => [nombre, descripción corta, color]. Los portales salen del layout. */
+    private const PROVINCES = [
+        "buenos_aires" => ["Buenos Aires", "La capital: Obelisco, Casa Rosada y la Bombonera.", TF::GOLD],
+        "cordoba"      => ["Córdoba", "Sierras, ríos y la ciudad universitaria.", TF::GREEN],
+        "misiones"     => ["Misiones", "Selva colorada y las Cataratas del Iguazú.", TF::DARK_GREEN],
+        "mendoza"      => ["Mendoza", "Viñedos al pie de la cordillera de los Andes.", TF::DARK_PURPLE],
     ];
 
-    // Landmarks de Buenos Aires
-    private const LANDMARK_DATA = [
-        "obelisco" => [
-            "nombre"    => "Obelisco",
-            "provincia" => "buenos_aires",
-            "emoji"     => "🗽",
-            "spawn"     => [100, 65, 0],
-            "desc"      => "El símbolo más icónico de Buenos Aires.",
-            "reward"    => 50,
-        ],
-        "caminito" => [
-            "nombre"    => "Caminito",
-            "provincia" => "buenos_aires",
-            "emoji"     => "🎨",
-            "spawn"     => [200, 65, 0],
-            "desc"      => "El colorido barrio de La Boca.",
-            "reward"    => 40,
-        ],
-        "la_bombonera" => [
-            "nombre"    => "La Bombonera",
-            "provincia" => "buenos_aires",
-            "emoji"     => "⚽",
-            "spawn"     => [300, 65, 0],
-            "desc"      => "El estadio legendario del Club Atlético Boca Juniors.",
-            "reward"    => 45,
-        ],
-        "iguazu" => [
-            "nombre"    => "Cataratas del Iguazú",
-            "provincia" => "misiones",
-            "emoji"     => "💧",
-            "spawn"     => [0, 65, 100],
-            "desc"      => "Una de las maravillas naturales del mundo.",
-            "reward"    => 100,
-        ],
+    private const ALIASES = [
+        "ba" => "buenos_aires", "bsas" => "buenos_aires", "baires" => "buenos_aires",
+        "cba" => "cordoba", "córdoba" => "cordoba", "mza" => "mendoza",
+        "iguazu" => "misiones", "iguazú" => "misiones",
     ];
 
     public function onEnable(): void {
-        // Registrar listeners
+        $this->saveDefaultConfig();
         $this->getServer()->getPluginManager()->registerEvents($this, $this);
 
-        // Cargar datos de provincias y landmarks
-        $this->loadProvinceData();
-        $this->loadLandmarkData();
+        $layout = $this->loadLayout();
+        if ($layout === null) {
+            $this->getLogger()->error("No se pudo leer content/worlds/layout.json: sin portales ni landmarks.");
+        } else {
+            $this->layout = $layout;
+            $this->portals = new PortalManager($layout);
+        }
 
-        // Guardar config por defecto
-        $this->saveDefaultConfig();
+        @mkdir($this->getDataFolder(), 0755, true);
+        try {
+            $this->db = new Database($this->getDataFolder() . "argentinacraft.sqlite");
+        } catch (\Throwable $e) {
+            $this->getLogger()->critical("No se pudo abrir la base de datos: " . $e->getMessage());
+            $this->getServer()->getPluginManager()->disablePlugin($this);
+            return;
+        }
 
-        $this->getLogger()->info(TF::GREEN . "╔══════════════════════════════════╗");
-        $this->getLogger()->info(TF::GREEN . "║  ArgentinaCraft Core v1.0.0      ║");
-        $this->getLogger()->info(TF::GREEN . "║  ¡Bienvenido a ArgentinaCraft!   ║");
-        $this->getLogger()->info(TF::GREEN . "║  Provincias: " . count(self::PROVINCE_DATA) . " | Landmarks: " . count(self::LANDMARK_DATA) . "     ║");
-        $this->getLogger()->info(TF::GREEN . "╚══════════════════════════════════╝");
+        $this->loadQuests();
+        $this->loadShop();
+        $this->ensureWorld("libre");
+        $this->getScheduler()->scheduleDelayedTask(new \pocketmine\scheduler\ClosureTask(function (): void {
+            $this->autoBuild();
+        }), 20);
+        $this->getLogger()->info("ArgentinaCraft Core listo. Portales: " . ($this->portals?->count() ?? 0) . ", provincias: " . count(self::PROVINCES));
+    }
+
+    private function readJson(string $resource): ?array {
+        $res = $this->getResource($resource);
+        if ($res === null) {
+            return null;
+        }
+        $txt = stream_get_contents($res);
+        fclose($res);
+        $data = is_string($txt) ? json_decode($txt, true) : null;
+        return is_array($data) ? $data : null;
+    }
+
+    private function loadQuests(): void {
+        $docs = [];
+        foreach (array_keys(self::PROVINCES) as $prov) {
+            $doc = $this->readJson("content/quests/$prov/quests.json");
+            if ($doc !== null) {
+                $docs[$prov] = $doc;
+            }
+        }
+        $ach = $this->readJson("content/achievements/achievements.json") ?? ["achievements" => []];
+        $this->catalog = new Catalog($docs, $ach, $this->layout);
+        foreach ($this->catalog->errors() as $e) {
+            $this->getLogger()->error("Contenido: " . $e);
+        }
+        foreach ($this->catalog->warnings() as $w) {
+            $this->getLogger()->debug("Contenido: " . $w);
+        }
+        $avail = count(array_filter(array_keys($this->catalog->quests()), fn($id) => $this->catalog->isAvailable($id)));
+        $this->engine = new Engine($this->db, $this->catalog, (int) $this->getConfig()->getNested("economy.daily-lugar-reward", 10));
+        $this->getLogger()->info("Misiones: " . count($this->catalog->quests()) . " (disponibles: $avail), logros: " . count($this->catalog->achievements())
+            . ", errores de contenido: " . count($this->catalog->errors()));
+    }
+
+    private function loadShop(): void {
+        $eco = $this->readJson("content/economy/economy.json");
+        foreach (($eco["shop_items"] ?? []) as $it) {
+            if (isset($it["id"], $it["cost"], $it["type"])) {
+                $this->shop[(string) $it["id"]] = $it;
+            }
+        }
+        $this->getLogger()->info("Tienda: " . count($this->shop) . " artículos (solo cosméticos)");
+    }
+
+    /** Crea un mundo plano vacío si no existe (el mundo libre no se construye). */
+    private function ensureWorld(string $name): void {
+        $wm = $this->getServer()->getWorldManager();
+        if ($wm->getWorldByName($name) !== null) {
+            return;
+        }
+        if ($wm->isWorldGenerated($name)) {
+            $wm->loadWorld($name);
+            return;
+        }
+        $opts = WorldCreationOptions::create()->setGeneratorClass(Flat::class)->setSeed(2024);
+        $wm->generateWorld($name, $opts);
+        $this->getLogger()->info("Mundo '$name' creado.");
+    }
+
+    private function isFreeWorld(string $folder): bool {
+        return in_array($folder, (array) $this->getConfig()->getNested("protection.free-worlds", ["libre"]), true);
+    }
+
+    /** Modo de juego según el mundo: libre = creativo, el resto = aventura (no se rompe nada). */
+    private function applyMode(Player $player): void {
+        $mode = $this->isFreeWorld($player->getWorld()->getFolderName()) ? GameMode::CREATIVE() : GameMode::ADVENTURE();
+        if ($player->getGamemode() !== $mode) {
+            $player->setGamemode($mode);
+        }
+    }
+
+    /** @param list<string> $msgs */
+    private function tell(Player $player, array $msgs): void {
+        foreach ($msgs as $m) {
+            $player->sendMessage(TF::GREEN . $m);
+        }
     }
 
     public function onDisable(): void {
-        // Guardar datos de jugadores al cerrar
-        $this->saveAllPlayerData();
-        $this->getLogger()->info(TF::YELLOW . "[ArgentinaCraft] Datos guardados correctamente.");
+        $this->db?->close();
+        $this->db = null;
     }
 
-    // =========================================================
-    // EVENT HANDLERS
-    // =========================================================
+    // ---------------------------------------------------------------- eventos
 
-    /**
-     * Evento: jugador se une al servidor
-     */
     public function onPlayerJoin(PlayerJoinEvent $event): void {
         $player = $event->getPlayer();
-        $name   = $player->getName();
-
-        // Cargar o crear datos del jugador
-        $this->loadPlayerData($name);
-
-        // Mensaje de bienvenida
-        $this->sendWelcomeMessage($player);
-
-        // Teleport al HUB en el join
-        $this->teleportToHub($player);
-
-        // Mensaje global
-        $event->setJoinMessage(
-            TF::GOLD . "✈ " . TF::YELLOW . $name .
-            TF::GOLD . " llegó a ArgentinaCraft! " .
-            TF::GRAY . "(Jugadores: " . count($this->getServer()->getOnlinePlayers()) . ")"
-        );
+        $id = PlayerId::of($player);
+        $db = $this->db;
+        if ($db === null) {
+            return;
+        }
+        $db->touchPlayer($id, $player->getName());
+        $this->teleportToHub($player, false);
+        $player->sendMessage(TF::GOLD . "¡Bienvenido a ArgentinaCraft, " . $player->getName() . "!");
+        $player->sendMessage(TF::WHITE . "Caminá hasta un portal de colores para viajar. Con /menu ves todo lo que podés hacer.");
+        foreach ($this->shop as $itemId => $it) {
+            if (($it["type"] ?? "") === "title" && $db->owns($id, $itemId)) {
+                $this->deliver($player, $it);
+            }
+        }
+        if ($this->engine !== null) {
+            $this->tell($player, $this->engine->onJoin($id));
+        }
+        $event->setJoinMessage(TF::YELLOW . $player->getName() . TF::GOLD . " llegó a ArgentinaCraft.");
     }
 
-    /**
-     * Evento: jugador sale del servidor
-     */
     public function onPlayerQuit(PlayerQuitEvent $event): void {
-        $player = $event->getPlayer();
-        $name   = $player->getName();
-
-        // Guardar datos
-        $this->savePlayerData($name);
-
-        $event->setQuitMessage(
-            TF::GRAY . "✈ " . $name . " dejó ArgentinaCraft."
-        );
+        $this->portals?->forget($event->getPlayer());
+        $event->setQuitMessage(TF::GRAY . $event->getPlayer()->getName() . " se fue de ArgentinaCraft.");
     }
 
-    /**
-     * Evento: jugador se mueve (detección de zonas/portales)
-     */
     public function onPlayerMove(PlayerMoveEvent $event): void {
+        $to = $event->getTo();
+        $from = $event->getFrom();
+        if ($to->getFloorX() === $from->getFloorX() && $to->getFloorZ() === $from->getFloorZ()) {
+            return;
+        }
         $player = $event->getPlayer();
-        $pos    = $player->getPosition();
-
-        // Chequear si el jugador entró a un portal
-        $this->checkPortalEntry($player, $pos);
-    }
-
-    /**
-     * Evento: jugador interactúa con bloque/NPC
-     */
-    public function onPlayerInteract(PlayerInteractEvent $event): void {
-        $player = $event->getPlayer();
-        $block  = $event->getBlock();
-
-        // Chequear si es un cartel de teleporte
-        $this->checkTeleportSign($player, $block);
-    }
-
-    // =========================================================
-    // COMMANDS
-    // =========================================================
-
-    public function onCommand(CommandSender $sender, Command $command, string $label, array $args): bool {
-        if (!($sender instanceof Player)) {
-            $sender->sendMessage(TF::RED . "Este comando solo puede usarse en el juego.");
-            return true;
+        $this->checkPortal($player);
+        if ($this->engine !== null) {
+            $id = PlayerId::of($player);
+            $world = $player->getWorld()->getFolderName();
+            $this->tell($player, $this->engine->onWalk($id, $world, hypot($to->x - $from->x, $to->z - $from->z)));
+            $groundY = $player->getWorld()->getSpawnLocation()->getFloorY() - 1;
+            $this->tell($player, $this->engine->onPosition($id, $world, $to->x, $to->z, null, $to->y - $groundY));
         }
-
-        $player = $sender;
-
-        switch ($command->getName()) {
-            case "hub":
-                $this->teleportToHub($player);
-                return true;
-
-            case "provincia":
-                if (empty($args[0])) {
-                    $this->showProvinceMenu($player);
-                    return true;
-                }
-                $this->teleportToProvince($player, strtolower($args[0]));
-                return true;
-
-            case "landmark":
-                if (empty($args[0])) {
-                    $this->showLandmarkMenu($player);
-                    return true;
-                }
-                $this->teleportToLandmark($player, strtolower(str_replace(" ", "_", $args[0])));
-                return true;
-
-            case "pasaporte":
-                $this->showPassport($player);
-                return true;
-
-            case "monedas":
-                $this->showCoins($player);
-                return true;
-
-            case "logros":
-                $this->showAchievements($player);
-                return true;
-
-            case "acinfo":
-                $this->showServerInfo($player);
-                return true;
-        }
-
-        return false;
     }
 
-    // =========================================================
-    // TELEPORT SYSTEM
-    // =========================================================
+    // ---------------------------------------------------------------- protección
 
-    /**
-     * Teletransporta al jugador al HUB principal
-     */
-    public function teleportToHub(Player $player): void {
-        $world = $this->getServer()->getWorldManager()->getWorldByName("hub");
+    private function canBuild(Player $player): bool {
+        return $this->isFreeWorld($player->getWorld()->getFolderName()) || $player->hasPermission("argentinacraft.admin");
+    }
 
-        if ($world === null) {
-            $player->sendMessage(TF::RED . "❌ El mundo HUB no está disponible ahora mismo.");
+    public function onBlockBreak(BlockBreakEvent $e): void {
+        if (!$this->canBuild($e->getPlayer())) {
+            $e->cancel();
+        }
+    }
+
+    public function onBlockPlace(BlockPlaceEvent $e): void {
+        if (!$this->canBuild($e->getPlayer())) {
+            $e->cancel();
+        }
+    }
+
+    public function onDrop(PlayerDropItemEvent $e): void {
+        if (!$this->canBuild($e->getPlayer())) {
+            $e->cancel();
+        }
+    }
+
+    /** Los jugadores no se hacen daño (ni entre ellos ni por caídas); caer al vacío los devuelve al HUB. */
+    public function onDamage(EntityDamageEvent $e): void {
+        $victim = $e->getEntity();
+        if (!($victim instanceof Player)) {
             return;
         }
-
-        $spawn = $world->getSpawnLocation();
-        $player->teleport($spawn);
-        $player->sendMessage(
-            TF::GOLD . "╔══════════════════════════════╗\n" .
-            TF::GOLD . "║  " . TF::YELLOW . "🏛️  Bienvenido al HUB" . TF::GOLD . "        ║\n" .
-            TF::GOLD . "║  " . TF::WHITE . "ArgentinaCraft Plaza" . TF::GOLD . "       ║\n" .
-            TF::GOLD . "╚══════════════════════════════╝"
-        );
+        $e->cancel();
+        if ($e->getCause() === EntityDamageEvent::CAUSE_VOID) {
+            $this->teleportToHub($victim, true);
+        }
     }
 
-    /**
-     * Teletransporta al jugador a una provincia
-     */
-    public function teleportToProvince(Player $player, string $province): void {
-        $province = strtolower(str_replace(" ", "_", $province));
+    // ---------------------------------------------------------------- quioscos del HUB
 
-        // Mapeo de nombres comunes
-        $aliases = [
-            "ba"            => "buenos_aires",
-            "bsas"          => "buenos_aires",
-            "bs"            => "buenos_aires",
-            "cba"           => "cordoba",
-            "córdoba"       => "cordoba",
-            "mza"           => "mendoza",
-            "mendoz"        => "mendoza",
-            "misiones"      => "misiones",
-            "iguazu"        => "misiones",
-            "iguazú"        => "misiones",
-        ];
-
-        if (isset($aliases[$province])) {
-            $province = $aliases[$province];
-        }
-
-        if (!isset(self::PROVINCE_DATA[$province])) {
-            $player->sendMessage(TF::RED . "❌ Provincia desconocida: " . $province);
-            $player->sendMessage(TF::YELLOW . "Provincias disponibles: " . implode(", ", array_keys(self::PROVINCE_DATA)));
+    public function onInteract(PlayerInteractEvent $e): void {
+        $player = $e->getPlayer();
+        if ($player->getWorld()->getFolderName() !== "hub") {
             return;
         }
-
-        $data  = self::PROVINCE_DATA[$province];
-        $world = $this->getServer()->getWorldManager()->getWorldByName($province);
-
-        if ($world === null) {
-            $player->sendMessage(TF::RED . "❌ La provincia " . $data["nombre"] . " no está disponible aún.");
-            return;
-        }
-
-        $spawn = $world->getSpawnLocation();
-        $player->teleport($spawn);
-
-        // Registrar visita en pasaporte
-        $this->stampPassport($player->getName(), $province);
-
-        $player->sendMessage(
-            $data["color"] . "╔══════════════════════════════╗\n" .
-            $data["color"] . "║  " . $data["emoji"] . " " . TF::WHITE . $data["nombre"] . $data["color"] . str_repeat(" ", max(0, 18 - strlen($data["nombre"]))) . "║\n" .
-            $data["color"] . "║  " . TF::GRAY . $data["desc"] . "\n" .
-            $data["color"] . "╚══════════════════════════════╝"
-        );
-
-        // Dar monedas por visitar provincia nueva
-        $this->addCoins($player->getName(), 25);
-    }
-
-    /**
-     * Teletransporta al jugador a un landmark
-     */
-    public function teleportToLandmark(Player $player, string $landmark): void {
-        if (!isset(self::LANDMARK_DATA[$landmark])) {
-            $player->sendMessage(TF::RED . "❌ Landmark desconocido: " . $landmark);
-            $player->sendMessage(TF::YELLOW . "Usa /landmark sin argumentos para ver la lista.");
-            return;
-        }
-
-        $data     = self::LANDMARK_DATA[$landmark];
-        $province = $data["provincia"];
-        $world    = $this->getServer()->getWorldManager()->getWorldByName($province);
-
-        if ($world === null) {
-            $player->sendMessage(TF::RED . "❌ El mundo de esta provincia no está disponible.");
-            return;
-        }
-
-        [$x, $y, $z] = $data["spawn"];
-        $player->teleport(new Position($x, $y, $z, $world));
-
-        // Recompensa
-        $this->addCoins($player->getName(), $data["reward"]);
-
-        $player->sendMessage(
-            TF::AQUA . "╔══════════════════════════════╗\n" .
-            TF::AQUA . "║ " . $data["emoji"] . " " . TF::WHITE . $data["nombre"] . TF::AQUA . str_repeat(" ", max(0, 20 - strlen($data["nombre"]))) . "║\n" .
-            TF::AQUA . "║ " . TF::GRAY . $data["desc"] . "\n" .
-            TF::AQUA . "║ " . TF::YELLOW . "+" . $data["reward"] . " monedas turísticas 🪙" . TF::AQUA . "  ║\n" .
-            TF::AQUA . "╚══════════════════════════════╝"
-        );
-    }
-
-    // =========================================================
-    // PROVINCE & LANDMARK MENUS
-    // =========================================================
-
-    private function showProvinceMenu(Player $player): void {
-        $player->sendMessage(TF::GOLD . "╔══════════════════════════════════════╗");
-        $player->sendMessage(TF::GOLD . "║  🗺️  " . TF::YELLOW . "Provincias de ArgentinaCraft" . TF::GOLD . "    ║");
-        $player->sendMessage(TF::GOLD . "╠══════════════════════════════════════╣");
-
-        foreach (self::PROVINCE_DATA as $key => $data) {
-            $player->sendMessage(
-                TF::GOLD . "║  " . $data["emoji"] . " " . $data["color"] . $data["nombre"] .
-                TF::GRAY . " — /provincia " . $key . str_repeat(" ", max(0, 10 - strlen($key))) . TF::GOLD . "║"
-            );
-        }
-
-        $player->sendMessage(TF::GOLD . "╚══════════════════════════════════════╝");
-    }
-
-    private function showLandmarkMenu(Player $player): void {
-        $player->sendMessage(TF::AQUA . "╔══════════════════════════════════════╗");
-        $player->sendMessage(TF::AQUA . "║  🏛️  " . TF::WHITE . "Landmarks Disponibles" . TF::AQUA . "           ║");
-        $player->sendMessage(TF::AQUA . "╠══════════════════════════════════════╣");
-
-        foreach (self::LANDMARK_DATA as $key => $data) {
-            $province = self::PROVINCE_DATA[$data["provincia"]]["nombre"] ?? $data["provincia"];
-            $player->sendMessage(
-                TF::AQUA . "║  " . $data["emoji"] . " " . TF::WHITE . $data["nombre"] .
-                TF::GRAY . " (" . $province . ")" . TF::AQUA . "║"
-            );
-            $player->sendMessage(TF::AQUA . "║     " . TF::GRAY . "/landmark " . $key . TF::AQUA . "║");
-        }
-
-        $player->sendMessage(TF::AQUA . "╚══════════════════════════════════════╝");
-    }
-
-    // =========================================================
-    // PASSPORT SYSTEM
-    // =========================================================
-
-    private function stampPassport(string $playerName, string $province): void {
-        if (!isset($this->playerData[$playerName])) {
-            $this->loadPlayerData($playerName);
-        }
-
-        if (!in_array($province, $this->playerData[$playerName]["stamps"] ?? [], true)) {
-            $this->playerData[$playerName]["stamps"][] = $province;
-        }
-    }
-
-    private function showPassport(Player $player): void {
-        $name   = $player->getName();
-        $data   = $this->playerData[$name] ?? [];
-        $stamps = $data["stamps"] ?? [];
-        $rank   = $this->getTouristRank(count($stamps));
-
-        $player->sendMessage(TF::YELLOW . "╔══════════════════════════════════════╗");
-        $player->sendMessage(TF::YELLOW . "║  📖 " . TF::WHITE . "Pasaporte Argentino" . TF::YELLOW . "              ║");
-        $player->sendMessage(TF::YELLOW . "║  👤 " . TF::AQUA . $name . TF::YELLOW . "                        ║");
-        $player->sendMessage(TF::YELLOW . "║  🏆 " . TF::GOLD . $rank . TF::YELLOW . "                    ║");
-        $player->sendMessage(TF::YELLOW . "╠══════════════════════════════════════╣");
-        $player->sendMessage(TF::YELLOW . "║  " . TF::WHITE . "Sellos de provincia:" . TF::YELLOW . "                ║");
-
-        foreach (self::PROVINCE_DATA as $key => $pdata) {
-            $visited = in_array($key, $stamps, true);
-            $icon    = $visited ? TF::GREEN . "✅" : TF::GRAY . "⬜";
-            $player->sendMessage(TF::YELLOW . "║    " . $icon . " " . $pdata["emoji"] . " " . $pdata["nombre"] . TF::YELLOW . "         ║");
-        }
-
-        $player->sendMessage(TF::YELLOW . "╠══════════════════════════════════════╣");
-        $player->sendMessage(TF::YELLOW . "║  🪙 Monedas: " . TF::GOLD . ($data["coins"] ?? 0) . TF::YELLOW . "                   ║");
-        $player->sendMessage(TF::YELLOW . "╚══════════════════════════════════════╝");
-    }
-
-    private function getTouristRank(int $stamps): string {
-        return match(true) {
-            $stamps >= 4  => TF::GOLD    . "🌟 Gran Explorador",
-            $stamps >= 3  => TF::AQUA    . "🗺️  Viajero Experto",
-            $stamps >= 2  => TF::GREEN   . "✈️  Turista Activo",
-            $stamps >= 1  => TF::WHITE   . "🎒 Explorador Novato",
-            default       => TF::GRAY    . "🚶 Visitante",
-        };
-    }
-
-    // =========================================================
-    // ECONOMY SYSTEM
-    // =========================================================
-
-    private function addCoins(string $playerName, int $amount): void {
-        if (!isset($this->playerData[$playerName])) {
-            $this->loadPlayerData($playerName);
-        }
-        $this->playerData[$playerName]["coins"] = ($this->playerData[$playerName]["coins"] ?? 0) + $amount;
-    }
-
-    private function showCoins(Player $player): void {
-        $coins = $this->playerData[$player->getName()]["coins"] ?? 0;
-        $player->sendMessage(
-            TF::GOLD . "🪙 Tus monedas turísticas: " . TF::YELLOW . $coins .
-            TF::GRAY . " (Explorá landmarks para ganar más!)"
-        );
-    }
-
-    // =========================================================
-    // ACHIEVEMENTS
-    // =========================================================
-
-    private function showAchievements(Player $player): void {
-        $name   = $player->getName();
-        $data   = $this->playerData[$name] ?? [];
-        $stamps = count($data["stamps"] ?? []);
-        $coins  = $data["coins"] ?? 0;
-
-        $player->sendMessage(TF::GOLD . "╔══════════════════════════════════════╗");
-        $player->sendMessage(TF::GOLD . "║  🏆 " . TF::WHITE . "Tus Logros" . TF::GOLD . "                       ║");
-        $player->sendMessage(TF::GOLD . "╠══════════════════════════════════════╣");
-
-        $achievements = [
-            ["🗺️  Primer Sello",     $stamps >= 1,  "Visitá una provincia"],
-            ["✈️  Viajero",          $stamps >= 2,  "Visitá 2 provincias"],
-            ["🌍 Gran Explorador",   $stamps >= 4,  "Visitá todas las provincias"],
-            ["🪙 Rico Turístico",    $coins >= 100, "Acumulá 100 monedas"],
-            ["💰 Millonario",        $coins >= 500, "Acumulá 500 monedas"],
-        ];
-
-        foreach ($achievements as [$title, $unlocked, $hint]) {
-            $icon = $unlocked ? TF::GREEN . "✅" : TF::GRAY . "🔒";
-            $color = $unlocked ? TF::WHITE : TF::DARK_GRAY;
-            $player->sendMessage(TF::GOLD . "║  " . $icon . " " . $color . $title . TF::GOLD . "║");
-            if (!$unlocked) {
-                $player->sendMessage(TF::GOLD . "║       " . TF::GRAY . $hint . TF::GOLD . "       ║");
-            }
-        }
-
-        $player->sendMessage(TF::GOLD . "╚══════════════════════════════════════╝");
-    }
-
-    // =========================================================
-    // WELCOME MESSAGE
-    // =========================================================
-
-    private function sendWelcomeMessage(Player $player): void {
-        $this->getScheduler()->scheduleDelayedTask(new class($player) extends \pocketmine\scheduler\Task {
-            public function __construct(private Player $player) {}
-            public function onRun(): void {
-                if (!$this->player->isConnected()) return;
-                $this->player->sendMessage("");
-                $this->player->sendMessage(TF::GOLD . "    ╔══════════════════════════════════╗");
-                $this->player->sendMessage(TF::GOLD . "    ║  " . TF::YELLOW . "🇦🇷 ¡Bienvenido a ArgentinaCraft!" . TF::GOLD . " ║");
-                $this->player->sendMessage(TF::GOLD . "    ║  " . TF::WHITE . "Explorá las provincias de Argentina" . TF::GOLD . "║");
-                $this->player->sendMessage(TF::GOLD . "    ║  " . TF::AQUA . "Usá /provincia para empezar" . TF::GOLD . "       ║");
-                $this->player->sendMessage(TF::GOLD . "    ║  " . TF::GRAY . "/hub  /pasaporte  /logros" . TF::GOLD . "         ║");
-                $this->player->sendMessage(TF::GOLD . "    ╚══════════════════════════════════╝");
-                $this->player->sendMessage("");
-            }
-        }, 40); // 2 segundos delay
-    }
-
-    // =========================================================
-    // SERVER INFO
-    // =========================================================
-
-    private function showServerInfo(Player $player): void {
-        $online = count($this->getServer()->getOnlinePlayers());
-        $player->sendMessage(TF::GOLD . "╔════════════════════════════════════════╗");
-        $player->sendMessage(TF::GOLD . "║  🇦🇷 " . TF::YELLOW . "ArgentinaCraft" . TF::GOLD . " — Turismo Virtual    ║");
-        $player->sendMessage(TF::GOLD . "╠════════════════════════════════════════╣");
-        $player->sendMessage(TF::GOLD . "║  📌 " . TF::WHITE . "Version: 1.0.0 MVP" . TF::GOLD . "                  ║");
-        $player->sendMessage(TF::GOLD . "║  👥 " . TF::WHITE . "Jugadores online: " . $online . TF::GOLD . "             ║");
-        $player->sendMessage(TF::GOLD . "║  🗺️  " . TF::WHITE . "Provincias: 4" . TF::GOLD . "                       ║");
-        $player->sendMessage(TF::GOLD . "║  🏛️  " . TF::WHITE . "Landmarks: " . count(self::LANDMARK_DATA) . TF::GOLD . "                        ║");
-        $player->sendMessage(TF::GOLD . "╠════════════════════════════════════════╣");
-        $player->sendMessage(TF::GOLD . "║  " . TF::GRAY . "Comandos: /hub /provincia /pasaporte" . TF::GOLD . "   ║");
-        $player->sendMessage(TF::GOLD . "║           " . TF::GRAY . "/landmark /monedas /logros" . TF::GOLD . "     ║");
-        $player->sendMessage(TF::GOLD . "╚════════════════════════════════════════╝");
-    }
-
-    // =========================================================
-    // PORTAL DETECTION
-    // =========================================================
-
-    private function checkPortalEntry(Player $player, Position $pos): void {
-        // Implementación futura: detectar bloques de portal personalizados
-        // y teletransportar al jugador automáticamente
-    }
-
-    private function checkTeleportSign(Player $player, \pocketmine\block\Block $block): void {
-        // Implementación futura: carteles de teleporte interactivos
-    }
-
-    // =========================================================
-    // DATA MANAGEMENT
-    // =========================================================
-
-    private function loadProvinceData(): void {
-        foreach (self::PROVINCE_DATA as $key => $data) {
-            $this->provinces[$key] = $data;
-        }
-        $this->getLogger()->info("Provincias cargadas: " . count($this->provinces));
-    }
-
-    private function loadLandmarkData(): void {
-        foreach (self::LANDMARK_DATA as $key => $data) {
-            $this->landmarks[$key] = $data;
-        }
-        $this->getLogger()->info("Landmarks cargados: " . count($this->landmarks));
-    }
-
-    private function loadPlayerData(string $name): void {
-        $file = $this->getDataFolder() . "players/" . strtolower($name) . ".json";
-
-        if (file_exists($file)) {
-            $json = file_get_contents($file);
-            $data = json_decode($json, true);
-            if (is_array($data)) {
-                $this->playerData[$name] = $data;
+        $p = $e->getBlock()->getPosition();
+        foreach (($this->layout["hub"]["kiosks"] ?? []) as $k) {
+            if (abs($p->getFloorX() - (int) $k["x"]) <= 4 && abs($p->getFloorZ() - (int) $k["z"]) <= 4) {
+                $e->cancel();
+                $this->openKiosk($player, (string) $k["id"]);
                 return;
             }
         }
-
-        // Datos por defecto para jugador nuevo
-        $this->playerData[$name] = [
-            "name"          => $name,
-            "coins"         => 0,
-            "stamps"        => [],
-            "achievements"  => [],
-            "quests"        => [],
-            "first_join"    => date("Y-m-d H:i:s"),
-            "last_join"     => date("Y-m-d H:i:s"),
-            "rank"          => "visitor",
-        ];
     }
 
-    private function savePlayerData(string $name): void {
-        if (!isset($this->playerData[$name])) return;
-
-        $dir = $this->getDataFolder() . "players/";
-        if (!is_dir($dir)) {
-            mkdir($dir, 0755, true);
-        }
-
-        $this->playerData[$name]["last_join"] = date("Y-m-d H:i:s");
-        $file = $dir . strtolower($name) . ".json";
-        file_put_contents($file, json_encode($this->playerData[$name], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+    private function openKiosk(Player $player, string $id): void {
+        match ($id) {
+            "pasaporte" => $this->infoForm($player, "Tu pasaporte", $this->passportLines($player)),
+            "tienda"    => $this->openShop($player),
+            "logros"    => $this->infoForm($player, "Tus logros", $this->achievementLines($player)),
+            default     => $this->openMenu($player),
+        };
     }
 
-    private function saveAllPlayerData(): void {
-        foreach (array_keys($this->playerData) as $name) {
-            $this->savePlayerData($name);
+    // ---------------------------------------------------------------- portales
+
+    private function checkPortal(Player $player): void {
+        if ($this->portals === null) {
+            return;
         }
+        $world = $player->getWorld();
+        $groundY = $world->getSpawnLocation()->getFloorY() - 1;
+        $portal = $this->portals->portalAt($world->getFolderName(), $player->getPosition()->x, $player->getPosition()->y, $player->getPosition()->z, $groundY);
+        if ($portal === null) {
+            return;
+        }
+        $now = microtime(true);
+        if (!$this->portals->ready($player, $now)) {
+            return;
+        }
+        $this->portals->mark($player, $now);
+        if ($portal["dest"] === "hub") {
+            $this->teleportToHub($player, true);
+        } else {
+            $this->teleportToProvince($player, $portal["dest"]);
+        }
+    }
+
+    public function teleportToHub(Player $player, bool $announce = true): void {
+        $world = $this->getServer()->getWorldManager()->getWorldByName("hub");
+        if ($world === null) {
+            $player->sendMessage(TF::RED . "El HUB no está disponible ahora.");
+            return;
+        }
+        $player->teleport($world->getSpawnLocation());
+        $this->applyMode($player);
+        if ($announce) {
+            $player->sendMessage(TF::YELLOW . "Estás en el HUB. Desde acá elegís a qué provincia viajar.");
+        }
+        $this->portals?->mark($player, microtime(true));
+    }
+
+    public function teleportToProvince(Player $player, string $province): void {
+        $province = strtolower(str_replace(" ", "_", $province));
+        $province = self::ALIASES[$province] ?? $province;
+        if (!isset(self::PROVINCES[$province])) {
+            $player->sendMessage(TF::RED . "No conozco esa provincia. Probá con: " . implode(", ", array_keys(self::PROVINCES)));
+            return;
+        }
+        [$nombre, $desc, $color] = self::PROVINCES[$province];
+        $world = $this->getServer()->getWorldManager()->getWorldByName($province);
+        if ($world === null || !($this->portals?->isBuilt($province) ?? false)) {
+            $player->sendMessage(TF::YELLOW . $nombre . " todavía se está construyendo. ¡Pronto vas a poder visitarla!");
+            return;
+        }
+        $player->teleport($world->getSpawnLocation());
+        $this->applyMode($player);
+        $this->portals->mark($player, microtime(true));
+        $player->sendMessage($color . "Llegaste a " . $nombre . ". " . TF::WHITE . $desc);
+
+        $db = $this->db;
+        if ($db !== null) {
+            $id = PlayerId::of($player);
+            if ($db->addStamp($id, $province)) {
+                $player->sendMessage(TF::GREEN . "¡Nuevo sello en tu pasaporte!");
+            }
+            if ($this->engine !== null) {
+                $this->tell($player, $this->engine->onArrive($id, $province));
+                $this->tell($player, $this->engine->evaluateAchievements($id));
+            }
+        }
+    }
+
+    public function teleportToLandmark(Player $player, string $key): void {
+        $key = strtolower(str_replace(" ", "_", $key));
+        $found = null;
+        foreach ($this->layout as $worldName => $cfg) {
+            if (is_array($cfg) && isset($cfg["landmarks"][$key])) {
+                $found = [(string) $worldName, $cfg["landmarks"][$key]];
+            }
+        }
+        if ($found === null) {
+            $player->sendMessage(TF::RED . "No conozco ese lugar. Usá /landmark para ver la lista.");
+            return;
+        }
+        [$worldName, $lm] = $found;
+        $world = $this->getServer()->getWorldManager()->getWorldByName($worldName);
+        if ($world === null) {
+            $player->sendMessage(TF::RED . "Ese mundo no está disponible.");
+            return;
+        }
+        $vx = (int) ($lm["visit"][0] ?? $lm["x"]);
+        $vz = (int) ($lm["visit"][1] ?? $lm["z"]);
+        $world->loadChunk($vx >> 4, $vz >> 4);
+        $y = $world->getSpawnLocation()->getFloorY();
+        $player->teleport(new Position($vx + 0.5, $y, $vz + 0.5, $world));
+        $this->applyMode($player);
+        $this->portals?->mark($player, microtime(true));
+        $player->sendMessage(TF::AQUA . "Llegaste a " . $lm["name"] . ".");
+
+        if ($this->engine !== null) {
+            $this->tell($player, $this->engine->onPosition(PlayerId::of($player), $worldName, (float) $vx, (float) $vz));
+        }
+    }
+
+    // ---------------------------------------------------------------- comandos
+
+    public function onCommand(CommandSender $sender, Command $command, string $label, array $args): bool {
+        $cmd = $command->getName();
+        if ($cmd === "acbuild") {
+            return $this->cmdBuild($sender, $args);
+        }
+        if ($cmd === "acprobe") {
+            return $this->cmdProbe($sender, $args);
+        }
+        if (!($sender instanceof Player)) {
+            $sender->sendMessage(TF::RED . "Este comando solo se usa dentro del juego.");
+            return true;
+        }
+        switch ($cmd) {
+            case "hub":
+                $this->teleportToHub($sender);
+                return true;
+            case "provincia":
+                if (empty($args[0])) {
+                    $this->showProvinces($sender);
+                } else {
+                    $this->teleportToProvince($sender, $args[0]);
+                }
+                return true;
+            case "landmark":
+                if (empty($args[0])) {
+                    $this->showLandmarks($sender);
+                } else {
+                    $this->teleportToLandmark($sender, $args[0]);
+                }
+                return true;
+            case "pasaporte":
+                $this->say($sender, $this->passportLines($sender));
+                return true;
+            case "monedas":
+                $sender->sendMessage(TF::GOLD . "Tenés " . ($this->db?->coins(PlayerId::of($sender)) ?? 0) . " monedas.");
+                return true;
+            case "logros":
+                $this->say($sender, $this->achievementLines($sender));
+                return true;
+            case "misiones":
+                $this->say($sender, $this->questLines($sender));
+                return true;
+            case "menu":
+                $this->openMenu($sender);
+                return true;
+            case "tienda":
+                $this->openShop($sender);
+                return true;
+            case "libre":
+                $this->teleportToFree($sender);
+                return true;
+            case "acinfo":
+                $sender->sendMessage(TF::GOLD . "ArgentinaCraft: recorré Argentina, juntá sellos y monedas. Jugadores conectados: " . count($this->getServer()->getOnlinePlayers()));
+                return true;
+        }
+        return false;
+    }
+
+    // ---------------------------------------------------------------- pantallas de texto
+
+    private function showProvinces(Player $player): void {
+        $player->sendMessage(TF::GOLD . "Provincias (usá /provincia <nombre> o caminá hasta el portal):");
+        foreach (self::PROVINCES as $key => [$nombre, , $color]) {
+            $estado = ($this->portals?->isBuilt($key) ?? false) ? "" : TF::GRAY . " (en construcción)";
+            $player->sendMessage($color . "- " . $nombre . TF::GRAY . " /provincia " . $key . $estado);
+        }
+    }
+
+    private function showLandmarks(Player $player): void {
+        $player->sendMessage(TF::AQUA . "Lugares para visitar (usá /landmark <nombre>):");
+        foreach ($this->layout as $cfg) {
+            foreach (is_array($cfg) ? ($cfg["landmarks"] ?? []) : [] as $key => $lm) {
+                $player->sendMessage(TF::WHITE . "- " . $lm["name"] . TF::GRAY . " /landmark " . $key);
+            }
+        }
+    }
+
+    /** @param list<string> $lines */
+    private function say(Player $player, array $lines): void {
+        foreach ($lines as $l) {
+            $player->sendMessage($l);
+        }
+    }
+
+    /** @param list<string> $lines */
+    private function infoForm(Player $player, string $title, array $lines): void {
+        $text = implode("\n", array_map(fn(string $l): string => $l, $lines));
+        $player->sendForm(new SimpleForm($title, $text, ["Cerrar"], function (Player $p, int $i): void {}));
+    }
+
+    /** @return list<string> */
+    private function passportLines(Player $player): array {
+        $id = PlayerId::of($player);
+        $stamps = $this->db?->stamps($id) ?? [];
+        $lines = [TF::YELLOW . "Pasaporte de " . $player->getName()];
+        foreach (self::PROVINCES as $key => [$nombre]) {
+            $lines[] = in_array($key, $stamps, true) ? TF::GREEN . "[sello] " . $nombre : TF::GRAY . "[vacío] " . $nombre;
+        }
+        $lines[] = TF::GOLD . "Monedas: " . ($this->db?->coins($id) ?? 0);
+        return $lines;
+    }
+
+    /** @return list<string> */
+    private function achievementLines(Player $player): array {
+        if ($this->catalog === null || $this->db === null) {
+            return [];
+        }
+        $mine = $this->db->achievements(PlayerId::of($player));
+        $all = $this->catalog->achievements();
+        $lines = [TF::GOLD . "Logros: " . count($mine) . " de " . count($all)];
+        foreach ($all as $id => $a) {
+            $name = $this->engine?->cleanText((string) $a["name"]) ?? $id;
+            if (in_array($id, $mine, true)) {
+                $lines[] = TF::GREEN . "[listo] " . $name;
+            } elseif (empty($a["hidden"])) {
+                $lines[] = TF::GRAY . "[ ] " . $name . ": " . $a["description"];
+            }
+        }
+        return $lines;
+    }
+
+    /** @return list<string> */
+    private function questLines(Player $player): array {
+        if ($this->engine === null || $this->catalog === null) {
+            return [];
+        }
+        $id = PlayerId::of($player);
+        $lines = [TF::GOLD . "Tus misiones:"];
+        $any = false;
+        foreach ($this->engine->active($id, false) as $q) {
+            $step = $this->engine->currentStep($id, $q["id"]);
+            if ($step === null) {
+                continue;
+            }
+            $any = true;
+            $lines[] = TF::YELLOW . "- " . $this->engine->cleanText((string) $q["name"]) . TF::WHITE . ": " . $step["description"];
+            if ($step["hint"] !== "") {
+                $lines[] = TF::GRAY . "  " . $this->engine->cleanText($step["hint"]);
+            }
+        }
+        if (!$any) {
+            $lines[] = TF::GRAY . "No hay misiones nuevas por ahora. ¡Pronto habrá más provincias!";
+        }
+        $d = $this->engine->daily();
+        if ($d !== null) {
+            $lines[] = TF::AQUA . "Misión del día: visitá " . $d["name"] . " (/landmark " . $d["key"] . ")";
+        }
+        return $lines;
+    }
+
+    // ---------------------------------------------------------------- menús (formularios)
+
+    private function openMenu(Player $player): void {
+        $actions = ["provincias", "pasaporte", "misiones", "logros", "tienda", "libre", "hub"];
+        $labels  = ["Viajar a una provincia", "Mi pasaporte", "Mis misiones", "Mis logros", "Tienda", "Mundo libre (construir)", "Volver al HUB"];
+        $player->sendForm(new SimpleForm("ArgentinaCraft", "¿Qué querés hacer?", $labels, function (Player $p, int $i) use ($actions): void {
+            match ($actions[$i]) {
+                "provincias" => $this->openProvinces($p),
+                "pasaporte"  => $this->infoForm($p, "Tu pasaporte", $this->passportLines($p)),
+                "misiones"   => $this->infoForm($p, "Tus misiones", $this->questLines($p)),
+                "logros"     => $this->infoForm($p, "Tus logros", $this->achievementLines($p)),
+                "tienda"     => $this->openShop($p),
+                "libre"      => $this->teleportToFree($p),
+                "hub"        => $this->teleportToHub($p),
+            };
+        }));
+    }
+
+    private function openProvinces(Player $player): void {
+        $keys = array_keys(self::PROVINCES);
+        $labels = array_map(fn(string $k): string => self::PROVINCES[$k][0] . (($this->portals?->isBuilt($k) ?? false) ? "" : " (en construcción)"), $keys);
+        $player->sendForm(new SimpleForm("Provincias", "Elegí a dónde viajar", $labels, function (Player $p, int $i) use ($keys): void {
+            $this->teleportToProvince($p, $keys[$i]);
+        }));
+    }
+
+    public function teleportToFree(Player $player): void {
+        $this->ensureWorld("libre");
+        $world = $this->getServer()->getWorldManager()->getWorldByName("libre");
+        if ($world === null) {
+            $player->sendMessage(TF::RED . "El mundo libre no está disponible ahora.");
+            return;
+        }
+        $player->teleport($world->getSpawnLocation());
+        $this->applyMode($player);
+        $this->portals?->mark($player, microtime(true));
+        $player->sendMessage(TF::GREEN . "Mundo libre: acá podés construir lo que quieras. Con /hub volvés.");
+    }
+
+    // ---------------------------------------------------------------- tienda (solo cosméticos)
+
+    private function openShop(Player $player): void {
+        if ($this->db === null || $this->shop === []) {
+            $player->sendMessage(TF::RED . "La tienda no está disponible.");
+            return;
+        }
+        $id = PlayerId::of($player);
+        $ids = array_keys($this->shop);
+        $labels = [];
+        foreach ($ids as $itemId) {
+            $it = $this->shop[$itemId];
+            $name = $this->engine?->cleanText((string) $it["name"]) ?? $itemId;
+            $labels[] = $this->db->owns($id, $itemId) ? $name . " (ya lo tenés)" : $name . " - " . $it["cost"] . " monedas";
+        }
+        $content = "Tenés " . $this->db->coins($id) . " monedas. En la tienda hay solo cosas lindas para lucir: no dan ventajas.";
+        $player->sendForm(new SimpleForm("Tienda", $content, $labels, function (Player $p, int $i) use ($ids): void {
+            $this->buyItem($p, $ids[$i]);
+        }));
+    }
+
+    private function buyItem(Player $player, string $itemId): void {
+        $it = $this->shop[$itemId] ?? null;
+        if ($it === null || $this->db === null) {
+            return;
+        }
+        $id = PlayerId::of($player);
+        $name = $this->engine?->cleanText((string) $it["name"]) ?? $itemId;
+        $res = $this->db->buy($id, $itemId, (int) $it["cost"]);
+        if ($res === "ok") {
+            $player->sendMessage(TF::GREEN . "¡Compraste " . $name . "!");
+            $this->deliver($player, $it);
+        } elseif ($res === "ya_lo_tiene") {
+            $this->deliver($player, $it, true);
+            $player->sendMessage(TF::YELLOW . "Ya tenías " . $name . ". Si lo perdiste, te lo volvimos a dar.");
+        } elseif ($res === "pobre") {
+            $player->sendMessage(TF::YELLOW . "Te faltan monedas para " . $name . " (cuesta " . $it["cost"] . "). ¡Seguí explorando!");
+        }
+    }
+
+    /** Entrega el artículo comprado. Los títulos se muestran sobre el nombre. */
+    private function deliver(Player $player, array $it, bool $onlyIfMissing = false): void {
+        if (($it["type"] ?? "") === "title") {
+            $player->setNameTag($this->engine?->cleanText((string) ($it["title_text"] ?? "")) . "\n" . $player->getName());
+            return;
+        }
+        $item = StringToItemParser::getInstance()->parse((string) ($it["item"] ?? ""));
+        if ($item === null) {
+            return;
+        }
+        if ($onlyIfMissing && $player->getInventory()->contains($item)) {
+            return;
+        }
+        $player->getInventory()->addItem($item);
+    }
+
+    // =========================================================
+    // ADMIN: CONSTRUCCIÓN PROCEDURAL (fuente: content/worlds/layout.json)
+    // =========================================================
+
+    /** @return array<string,mixed>|null */
+    private function loadLayout(): ?array {
+        $res = $this->getResource("content/worlds/layout.json");
+        if ($res === null) {
+            return null;
+        }
+        $json = stream_get_contents($res);
+        fclose($res);
+        $data = is_string($json) ? json_decode($json, true) : null;
+        return is_array($data) ? $data : null;
+    }
+
+    private function cmdBuild(CommandSender $sender, array $args): bool {
+        $name = strtolower($args[0] ?? "");
+        $buildable = array_merge(["hub", "buenos_aires"], ProvinceBlueprints::WORLDS);
+        if (!in_array($name, $buildable, true)) {
+            $sender->sendMessage(TF::YELLOW . "Uso: /acbuild <" . implode("|", $buildable) . ">");
+            return true;
+        }
+        $sender->sendMessage(TF::YELLOW . "Construyendo " . $name . "... (por lotes, el servidor sigue activo)");
+        $this->startBuild($name, function (bool $ok, string $msg) use ($sender, $name): void {
+            $sender->sendMessage($ok ? TF::GREEN . "Listo " . $name . ": " . $msg . "." : TF::RED . "Falló la construcción de " . $name . ": " . $msg);
+        });
+        return true;
+    }
+
+    /**
+     * Construye un mundo de forma procedural a partir de content/worlds/layout.json.
+     * @param \Closure(bool,string):void $done
+     */
+    private function startBuild(string $name, \Closure $done): void {
+        $layout = $this->loadLayout();
+        $world = $this->getServer()->getWorldManager()->getWorldByName($name);
+        if ($layout === null || !isset($layout[$name]) || !is_array($layout[$name]) || $world === null) {
+            $done(false, "falta el layout o el mundo");
+            return;
+        }
+        $groundY = 0;
+        if ($name === "hub") {
+            $bounds  = HubBlueprint::bounds();
+            $factory = function (int $gy) use ($layout, &$groundY): \Generator {
+                $groundY = $gy;
+                return HubBlueprint::ops($gy, $layout["hub"]);
+            };
+        } elseif ($name === "buenos_aires") {
+            $bounds  = BuenosAiresBlueprint::bounds();
+            $factory = function (int $gy) use ($layout, &$groundY): \Generator {
+                $groundY = $gy;
+                return BuenosAiresBlueprint::ops($gy, $layout["buenos_aires"]);
+            };
+        } else {
+            $bounds  = ProvinceBlueprints::bounds($name);
+            $factory = function (int $gy) use ($layout, $name, &$groundY): \Generator {
+                $groundY = $gy;
+                return ProvinceBlueprints::ops($name, $gy, $layout[$name]);
+            };
+        }
+        $log = $this->getLogger();
+        $log->info("Construcción iniciada: " . $name);
+        BuildRunner::start($this, $world, $bounds, $factory, function (bool $ok, string $msg) use ($done, $name, $layout, $world, &$groundY, $log): void {
+            if (!$ok) {
+                $log->error("Construcción de " . $name . " falló: " . $msg);
+                $done(false, $msg);
+                return;
+            }
+            [$sx, $sz] = $layout[$name]["spawn"];
+            $world->setSpawnLocation(new Vector3((int)$sx, $groundY + 1, (int)$sz));
+            $world->save(true);
+            $this->db?->setMeta("built:" . $name, (string) time());
+            $log->info("Construcción de " . $name . " lista (" . $msg . "), suelo y=" . $groundY);
+            $done(true, $msg);
+        });
+    }
+
+    /** Primer arranque: construye en orden los mundos que todavía no se construyeron (una sola vez, queda registrado). */
+    private function autoBuild(): void {
+        if ($this->db === null) {
+            return;
+        }
+        $queue = array_values(array_filter(
+            array_merge(["hub", "buenos_aires"], ProvinceBlueprints::WORLDS),
+            fn(string $w): bool => $this->db->getMeta("built:" . $w) === null
+        ));
+        if ($queue === []) {
+            return;
+        }
+        $this->getLogger()->info("Primer arranque: se van a construir " . count($queue) . " mundos (" . implode(", ", $queue) . ").");
+        $next = null;
+        $next = function () use (&$queue, &$next): void {
+            $w = array_shift($queue);
+            if ($w === null) {
+                $this->getLogger()->info("Construcción automática terminada.");
+                return;
+            }
+            $this->startBuild($w, function (bool $ok, string $msg) use ($w, &$next): void {
+                if (!$ok) {
+                    $this->getLogger()->error("Construcción automática: $w falló ($msg). Se puede reintentar con /acbuild $w.");
+                }
+                $next();
+            });
+        };
+        $next();
+    }
+
+    private function cmdProbe(CommandSender $sender, array $args): bool {
+        // /acprobe <mundo> <x> <y> <z>  → nombre del bloque ; /acprobe <mundo> <x> <z> → altura del bloque más alto
+        $world = isset($args[0]) ? $this->getServer()->getWorldManager()->getWorldByName($args[0]) : null;
+        if ($world === null || (count($args) !== 3 && count($args) !== 4)) {
+            $sender->sendMessage(TF::YELLOW . "Uso: /acprobe <mundo> <x> <y> <z>  o  /acprobe <mundo> <x> <z>");
+            return true;
+        }
+        if (count($args) === 3) {
+            $world->loadChunk((int)$args[1] >> 4, (int)$args[2] >> 4);
+            try {
+                $sender->sendMessage("top y=" . var_export($world->getHighestBlockAt((int)$args[1], (int)$args[2]), true));
+            } catch (\Throwable $e) {
+                $sender->sendMessage("top y=desconocido (chunk sin generar)");
+            }
+            return true;
+        }
+        $world->loadChunk((int)$args[1] >> 4, (int)$args[3] >> 4);
+        $sender->sendMessage("block=" . $world->getBlockAt((int)$args[1], (int)$args[2], (int)$args[3])->getName());
+        return true;
     }
 }
