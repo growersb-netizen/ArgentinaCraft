@@ -39,3 +39,12 @@ Arranque del motor, mundos, SQLite, anti-farmeo, quests, NPCs, portales, tienda,
 ## Bloqueos
 1. Prueba con cliente Bedrock real: requiere el dispositivo de Noah.
 2. Sin servidor Linux accesible ni credenciales: despliegue real pendiente. No se asume Oracle Free Tier.
+
+## AC-15 — el cliente Bedrock de Noah no conecta (ABIERTO, 2026-12-07)
+Hechos verificados:
+- VPS Vultr São Paulo `216.238.107.148`, servicio activo, 5 mundos construidos; responde RakNet local y a chequeadores externos (versión 1.26.60, protocolo 2225).
+- Cliente Android 1.26.66 muestra `Terracotta / InitialConnection-149` y la lista queda en "Localizando servidor". Con WiFi y datos móviles; puertos 19132 y 25565; IP y hostname de Vultr.
+- El mismo celular conecta a un servidor público; llega por TCP al VPS (prueba HTTP temporal). En las capturas hechas, ningún paquete UDP del celular llegó al VPS.
+- Referencia local (mismo PHP pmmp 8.3, mismo phar): sin extensión `webrtc`; el motor avisa que NetherNet no está disponible y que RakNet está obsoleto; transporte por defecto `nethernet,raknet`, por lo que solo RakNet queda activo.
+Sin verificar: el VPS real (proceso, PHP, logs de 00:12:58Z y 01:58:05Z) — se revisa con `scripts/diag.sh a|b`; etapa del handshake — `scripts/diag.sh c`.
+Reglas del bloqueo: no desactivar auth, no abrir puertos a ciegas, no tocar mundos; no dar AC-15 por resuelto hasta que Noah entre desde su dispositivo.

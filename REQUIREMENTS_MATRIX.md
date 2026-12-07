@@ -77,3 +77,4 @@ Economía: ya no se pagan monedas por teletransportarse; las pagan misiones y lo
 - DEPLOYMENT.md, RUNBOOK.md, CHANGELOG.md, ROADMAP.md y CI (`.github/workflows/ci.yml`) agregados; sin probar el CI en GitHub todavía. Docs viejos marcados como históricos. README corregido (sin afirmar producción).
 - `scripts/provision.sh` (VPS x86_64, idempotente, DRY_RUN) agregado; solo probado en modo simulación. CI en GitHub: verde en f35f6f7.
 - Primer despliegue real (Vultr São Paulo, 2026-12-06): `provision.sh` falló al construir el plugin (php no estaba en PATH y el tar de PHP se extraía en runtime/bin/bin). Corregido en build-plugin.sh y provision.sh; falta repetir el despliegue.
+- AC-15 (conexión del cliente de Noah): abierto. Agregados scripts/diag.sh y scripts/diag_rak.py (solo lectura; sniffer probado con paquetes sintéticos en local, aún no usado en el VPS).
