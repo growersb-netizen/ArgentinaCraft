@@ -7,6 +7,9 @@ $src = $root . "/plugins/ArgentinaCraft_Core/src/ArgentinaCraft/Core/";
 require $src . "Storage/Database.php";
 require $src . "Quest/Catalog.php";
 require $src . "Quest/Engine.php";
+require $src . "Build/Workshop.php";
+
+use ArgentinaCraft\Core\Build\Workshop;
 
 use ArgentinaCraft\Core\Storage\Database;
 use ArgentinaCraft\Core\Quest\{Catalog, Engine};
@@ -203,6 +206,23 @@ $rewards = $eng->passportRewards($R);
 check("experiencia turística de las misiones: 255", $rewards["experience"] === 255);
 check("títulos del catálogo reflejados en pasaporte", $rewards["titles"] === ["Explorador Porteño", "Mateador", "Embajador de ArgentinaCraft"]);
 check("sellos turísticos reflejados en pasaporte", $rewards["stamps"] === ["obelisco", "iguazu"]);
+
+// Planos de construcción publicados y verificación por material y posición.
+$models = json_decode(file_get_contents($root . "/content/construction/models.json"), true)["models"];
+check("cuatro planos de construcción", count($models) === 4);
+foreach ($models as $key => $model) {
+    $grid = [];
+    foreach (Workshop::cells($model) as [$x, $y, $symbol]) {
+        $grid[$x][$y] = $symbol;
+    }
+    $read = static function (int $x, int $y) use (&$grid): string { return $grid[$x][$y]; };
+    check("plano correcto: " . $key, Workshop::inspect($model, $read) === []);
+    $grid[0][0] = ".";
+    check("plano incompleto: " . $key, Workshop::inspect($model, $read) !== []);
+}
+$before = $db->coins($R);
+check("el taller paga una sola vez", $db->award($R, 35, "Obelisco", "build:obelisco")
+    && !$db->award($R, 35, "Obelisco", "build:obelisco") && $db->coins($R) === $before + 35);
 
 $db->close();
 foreach ([$f, "$f-wal", "$f-shm"] as $x) { @unlink($x); }

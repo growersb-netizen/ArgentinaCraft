@@ -104,3 +104,10 @@ Economía: ya no se pagan monedas por teletransportarse; las pagan misiones y lo
 - Se agregó la acción «Hablar» al personaje y dos accesos auxiliares al mismo diálogo: el cartel del puesto y `/guia` a corta distancia. El diálogo incluye las misiones activas, una pista y doce fichas turísticas con historia, coordenadas y viaje opcional.
 - Los letreros del mapa dividen los nombres largos en líneas cortas y resaltan el texto. La actualización reescribe solo carteles reconocidos del proyecto.
 - Cinco puestos turísticos con iluminación, techo y paleta propia, instalados sobre espacio libre. Dos arranques aislados sobre mundos existentes confirmaron cinco guías y cinco carteles de puesto sin regeneración. Las 118 comprobaciones de lógica pasan. Queda pendiente verificar la interacción táctil y la legibilidad de cada cartel en el celular después de instalar esta versión.
+
+## Taller de construcción
+
+- El menú y los guías abren un taller creativo separado de los circuitos turísticos. Cada jugador recibe una parcela propia por modelo. El cartel de la parcela vuelve a abrir las opciones del desafío.
+- Cuatro modelos con referencia física y materiales: Obelisco, fachada jesuítica, bodega mendocina y mirador del Iguazú. El revisor toma en cuenta material, posición y huecos, ofrece pistas de corrección y registra una recompensa por modelo.
+- El taller usa parcelas protegidas y los materiales del desafío. El mundo libre sigue disponible para construir sin plano.
+- Pasaron 128 comprobaciones automatizadas. Un arranque aislado generó los cuatro modelos y verificó sus bloques y carteles en chunks reales. Quedan por probar el manejo táctil, los materiales y la entrega desde el cliente Bedrock.

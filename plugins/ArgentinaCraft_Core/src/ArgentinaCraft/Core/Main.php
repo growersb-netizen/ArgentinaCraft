@@ -34,6 +34,7 @@ use ArgentinaCraft\Core\Build\BuildRunner;
 use ArgentinaCraft\Core\Build\HubBlueprint;
 use ArgentinaCraft\Core\Build\Wayfinding;
 use ArgentinaCraft\Core\Build\VisitorStation;
+use ArgentinaCraft\Core\Build\Workshop;
 use pocketmine\block\tile\Sign;
 use ArgentinaCraft\Core\Entity\Guide;
 use ArgentinaCraft\Core\Entity\Wildlife;
@@ -57,6 +58,8 @@ class Main extends PluginBase implements Listener {
     private array $guides = [];
     /** @var array<string, Wildlife> */
     private array $wildlife = [];
+    private array $models = [];
+    private array $workshopRequests = [];
     private ?PortalManager $portals = null;
     private ?Catalog $catalog = null;
     private ?Engine $engine = null;
@@ -102,6 +105,8 @@ class Main extends PluginBase implements Listener {
 
         $this->loadQuests();
         $this->loadShop();
+        $this->models = $this->readJson("content/construction/models.json")["models"] ?? [];
+        $this->getLogger()->info("Modelos de construcción: " . count($this->models));
         $this->ensureWorld("libre");
         $this->getScheduler()->scheduleDelayedTask(new \pocketmine\scheduler\ClosureTask(function (): void {
             $this->autoBuild();
@@ -179,7 +184,8 @@ class Main extends PluginBase implements Listener {
 
     /** Modo de juego según el mundo: libre = creativo, el resto = aventura (no se rompe nada). */
     private function applyMode(Player $player): void {
-        $mode = $this->isFreeWorld($player->getWorld()->getFolderName()) ? GameMode::CREATIVE() : GameMode::ADVENTURE();
+        $folder = $player->getWorld()->getFolderName();
+        $mode = ($folder === Workshop::WORLD || $this->isFreeWorld($folder)) ? GameMode::CREATIVE() : GameMode::ADVENTURE();
         if ($player->getGamemode() !== $mode) {
             $player->setGamemode($mode);
         }
@@ -229,6 +235,7 @@ class Main extends PluginBase implements Listener {
     }
 
     public function onPlayerQuit(PlayerQuitEvent $event): void {
+        unset($this->workshopRequests[$event->getPlayer()->getId()]);
         $this->portals?->forget($event->getPlayer());
         foreach ($this->guides as $guide) {
             $guide->forget($event->getPlayer());
@@ -266,13 +273,28 @@ class Main extends PluginBase implements Listener {
     }
 
     public function onBlockBreak(BlockBreakEvent $e): void {
-        if (!$this->canBuild($e->getPlayer())) {
+        $player = $e->getPlayer();
+        if ($player->getWorld()->getFolderName() === Workshop::WORLD) {
+            if (!$this->canEditWorkshop($player, $e->getBlock()->getPosition())) {
+                $e->cancel();
+            }
+        } elseif (!$this->canBuild($player)) {
             $e->cancel();
         }
     }
 
     public function onBlockPlace(BlockPlaceEvent $e): void {
-        if (!$this->canBuild($e->getPlayer())) {
+        $player = $e->getPlayer();
+        if ($player->getWorld()->getFolderName() === Workshop::WORLD) {
+            $materials = array_map(static fn(string $id): int => Workshop::material($id)->getTypeId(), array_keys(Workshop::MATERIALS));
+            foreach ($e->getTransaction()->getBlocks() as [$x, $y, $z, $block]) {
+                if (!in_array($block->getTypeId(), $materials, true)
+                    || !$this->canEditWorkshop($player, new Vector3($x, $y, $z))) {
+                    $e->cancel();
+                    return;
+                }
+            }
+        } elseif (!$this->canBuild($player)) {
             $e->cancel();
         }
     }
@@ -303,6 +325,26 @@ class Main extends PluginBase implements Listener {
         $name = $world->getFolderName();
         $p = $e->getBlock()->getPosition();
         $tile = $world->getTile($p);
+        if ($name === Workshop::WORLD && $tile instanceof Sign
+            && $tile->getText()->getLines() === Wayfinding::signLines("Taller", "Tocá: opciones")) {
+            $e->cancel();
+            $id = PlayerId::of($player);
+            $slot = $this->db?->getMeta("workshop:slot:" . $id);
+            if ($slot !== null) {
+                foreach (array_keys($this->models) as $index => $key) {
+                    [$x, $z] = Workshop::origin((int) $slot, $index);
+                    if ($p->getFloorX() === $x - 2 && $p->getFloorZ() === $z + 2) {
+                        $floor = $this->db?->getMeta("workshop:floor:" . $id . ":" . $key);
+                        if ($floor !== null && $p->getFloorY() === (int) $floor) {
+                            $this->workshopActions($player, $key, $x, (int) $floor, $z, $this->models[$key]);
+                            return;
+                        }
+                    }
+                }
+            }
+            $this->openWorkshop($player);
+            return;
+        }
         foreach ($this->layout[$name]["npcs"] ?? [] as $npc) {
             [$x, $z] = VisitorStation::plaque($npc);
             if ($p->getFloorX() === $x && $p->getFloorZ() === $z
@@ -368,7 +410,7 @@ class Main extends PluginBase implements Listener {
                                 $this->celebrateDiscovery($player);
                             }
                         }
-                        $player->sendForm(new SimpleForm($npc["name"], $npc["greeting"], ["Qué visitar", "Dame una pista", "Mis misiones", "Cerrar"],
+                        $player->sendForm(new SimpleForm($npc["name"], $npc["greeting"], ["Qué visitar", "Dame una pista", "Mis misiones", "Taller de construcción", "Cerrar"],
                             function (Player $p, int $index) use ($npc): void {
                                 if ($index === 0) {
                                     $this->openLocalGuide($p);
@@ -376,6 +418,8 @@ class Main extends PluginBase implements Listener {
                                     $this->infoForm($p, $npc["name"], [$npc["tip"]]);
                                 } elseif ($index === 2) {
                                     $this->infoForm($p, "Tus misiones", $this->questLines($p));
+                                } elseif ($index === 3) {
+                                    $this->openWorkshop($p);
                                 }
                             }));
                     });
@@ -803,8 +847,8 @@ class Main extends PluginBase implements Listener {
     // ---------------------------------------------------------------- menús (formularios)
 
     private function openMenu(Player $player): void {
-        $actions = ["provincias", "pasaporte", "misiones", "fauna", "logros", "tienda", "libre", "hub"];
-        $labels  = ["Viajar a una provincia", "Mi pasaporte", "Mis misiones", "Bitácora de fauna", "Mis logros", "Tienda", "Mundo libre (construir)", "Volver al HUB"];
+        $actions = ["provincias", "pasaporte", "misiones", "fauna", "logros", "tienda", "taller", "libre", "hub"];
+        $labels  = ["Viajar a una provincia", "Mi pasaporte", "Mis misiones", "Bitácora de fauna", "Mis logros", "Tienda", "Taller de construcción", "Mundo libre (construir)", "Volver al HUB"];
         $player->sendForm(new SimpleForm("ArgentinaCraft", "¿Qué querés hacer?", $labels, function (Player $p, int $i) use ($actions): void {
             match ($actions[$i]) {
                 "provincias" => $this->openProvinces($p),
@@ -813,10 +857,164 @@ class Main extends PluginBase implements Listener {
                 "fauna"     => $this->infoForm($p, "Bitácora de fauna", $this->wildlifeLines($p)),
                 "logros"     => $this->infoForm($p, "Tus logros", $this->achievementLines($p)),
                 "tienda"     => $this->openShop($p),
+                "taller"    => $this->openWorkshop($p),
                 "libre"      => $this->teleportToFree($p),
                 "hub"        => $this->teleportToHub($p),
             };
         }));
+    }
+
+    private function openWorkshop(Player $player): void {
+        if ($this->db === null || $this->models === []) {
+            return;
+        }
+        $models = array_keys($this->models);
+        $id = PlayerId::of($player);
+        $buttons = [];
+        foreach ($this->models as $key => $model) {
+            $buttons[] = $model["name"] . ($this->db->questDone($id, "build:" . $key) ? " ✓" : "");
+        }
+        $buttons[] = "Volver al HUB";
+        $player->sendForm(new SimpleForm("Taller de construcción", "Elegí un modelo. Tenés una parcela propia, materiales y una referencia para copiar.", $buttons,
+            function (Player $p, int $index) use ($models): void {
+                if (!isset($models[$index])) {
+                    $this->teleportToHub($p);
+                    return;
+                }
+                $this->visitWorkshop($p, $index, $models[$index]);
+            }));
+    }
+
+    private function visitWorkshop(Player $player, int $index, string $key): void {
+        if ($this->db === null) {
+            return;
+        }
+        $this->ensureWorld(Workshop::WORLD);
+        $world = $this->getServer()->getWorldManager()->getWorldByName(Workshop::WORLD);
+        if ($world === null) {
+            return;
+        }
+        $id = PlayerId::of($player);
+        $slotKey = "workshop:slot:" . $id;
+        $slot = $this->db->getMeta($slotKey);
+        if ($slot === null) {
+            $slot = $this->db->getMeta("workshop:next") ?? "0";
+            $this->db->setMeta("workshop:next", (string) ((int) $slot + 1));
+            $this->db->setMeta($slotKey, $slot);
+        }
+        [$x, $z] = Workshop::origin((int) $slot, $index);
+        $model = $this->models[$key];
+        if (isset($this->workshopRequests[$player->getId()])) {
+            return;
+        }
+        $this->workshopRequests[$player->getId()] = true;
+        $source = $player->getWorld();
+        $world->requestChunkPopulation($x >> 4, $z >> 4, null)->onCompletion(
+            function () use ($player, $source, $world, $x, $z, $id, $model, $key): void {
+                unset($this->workshopRequests[$player->getId()]);
+                if (!$player->isConnected() || $player->getWorld() !== $source || $this->db === null) {
+                    return;
+                }
+                $suffix = $id . ":" . $key;
+                $floor = $this->db->getMeta("workshop:floor:" . $suffix);
+                $y = $floor === null ? Workshop::groundY($world, $x, $z) : (int) $floor;
+                if ($y === null) {
+                    $player->sendMessage(TF::YELLOW . "No se encontró el suelo del taller.");
+                    return;
+                }
+                $ready = "workshop:ready:" . $suffix;
+                if ($this->db->getMeta($ready) === null) {
+                    $this->db->setMeta("workshop:floor:" . $suffix, (string) $y);
+                    Workshop::prepare($world, $x, $y, $z, $model);
+                    $world->save(true);
+                    $this->db->setMeta($ready, "1");
+                }
+                if ($player->teleport(new Location($x - 1.5, $y, $z + 2.5, $world, 270, 0))) {
+                    $this->applyMode($player);
+                    $this->workshopActions($player, $key, $x, $y, $z, $model);
+                }
+            },
+            function () use ($player): void {
+                unset($this->workshopRequests[$player->getId()]);
+                if ($player->isConnected()) {
+                    $player->sendMessage(TF::YELLOW . "No se pudo preparar la parcela. Probá de nuevo.");
+                }
+            }
+        );
+    }
+
+    private function canEditWorkshop(Player $player, Vector3 $position): bool {
+        $id = PlayerId::of($player);
+        $slot = $this->db?->getMeta("workshop:slot:" . $id);
+        if ($slot === null) {
+            return false;
+        }
+        foreach (array_keys($this->models) as $index => $key) {
+            [$x, $z] = Workshop::origin((int) $slot, $index);
+            $floor = $this->db?->getMeta("workshop:floor:" . $id . ":" . $key);
+            if ($floor === null) {
+                continue;
+            }
+            $y = (int) $floor;
+            if ($position->getFloorX() >= $x && $position->getFloorX() < $x + 9
+                && $position->getFloorZ() >= $z - 1 && $position->getFloorZ() <= $z + 1
+                && $position->getFloorY() >= $y && $position->getFloorY() < $y + 9
+                && $this->db?->getMeta("workshop:ready:" . $id . ":" . $key) !== null) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private function workshopActions(Player $player, string $key, int $x, int $y, int $z, array $model): void {
+        $text = $model["lesson"] . "\n\nCopiá la muestra sobre la base clara, desde el bloque de la izquierda.";
+        $player->sendForm(new SimpleForm($model["name"], $text, ["Tomar materiales", "Revisar construcción", "Otros modelos", "Cerrar"],
+            function (Player $p, int $option) use ($key, $x, $y, $z, $model): void {
+                if ($p->getWorld()->getFolderName() !== Workshop::WORLD
+                    || $p->getPosition()->distanceSquared(new Vector3($x, $y, $z)) > 20 * 20) {
+                    return;
+                }
+                if ($option === 0) {
+                    $counts = array_count_values(str_split(implode("", $model["rows"])));
+                    unset($counts["."]);
+                    foreach ($counts as $material => $count) {
+                        $p->getInventory()->addItem(Workshop::material($material)->asItem()->setCount($count));
+                    }
+                    $p->sendMessage(TF::GREEN . "Revisá tu inventario creativo para ver los materiales.");
+                } elseif ($option === 1) {
+                    $this->reviewWorkshop($p, $key, $x, $y, $z, $model);
+                } elseif ($option === 2) {
+                    $this->openWorkshop($p);
+                }
+            }));
+    }
+
+    private function reviewWorkshop(Player $player, string $key, int $x, int $y, int $z, array $model): void {
+        $world = $player->getWorld();
+        $byState = [VanillaBlocks::AIR()->getStateId() => "."];
+        foreach (Workshop::MATERIALS as $symbol => $label) {
+            $byState[Workshop::material($symbol)->getStateId()] = $symbol;
+        }
+        $errors = Workshop::inspect($model, static function (int $dx, int $dy) use ($world, $x, $y, $z, $byState): string {
+            $block = $world->getBlockAt($x + $dx, $y + $dy, $z);
+            // Las vallas cambian de estado según sus bloques vecinos.
+            if ($block->getTypeId() === VanillaBlocks::OAK_FENCE()->getTypeId()) {
+                return "F";
+            }
+            return $byState[$block->getStateId()] ?? "?";
+        });
+        if ($errors !== []) {
+            $this->infoForm($player, "Todavía faltan " . count($errors) . " ajustes", array_slice($errors, 0, 6));
+            return;
+        }
+        $id = PlayerId::of($player);
+        $reward = (int) $model["reward"];
+        $paid = $this->db?->award($id, $reward, $model["name"], "build:" . $key) ?? false;
+        $this->db?->finishQuest($id, "build:" . $key);
+        if ($paid) {
+            $this->celebrateDiscovery($player);
+        }
+        $this->infoForm($player, "¡Construcción completa!", [$model["name"], $paid ? "Ganaste $reward monedas." : "La recompensa de este modelo ya está registrada."]);
     }
 
     /** @return list<string> */

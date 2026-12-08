@@ -1,0 +1,28 @@
+{
+  "models": {
+    "obelisco": {
+      "name": "Obelisco porteño",
+      "lesson": "El Obelisco es una torre de sección angosta que termina en punta. Construí primero el pedestal y observá cómo se afina arriba.",
+      "reward": 35,
+      "rows": ["..Q..", "..Q..", ".QQQ.", ".QQQ.", ".QQQ.", ".QQQ.", "SSSSS"]
+    },
+    "jesuitica": {
+      "name": "Fachada jesuítica",
+      "lesson": "La simetría ayuda a ordenar una fachada. Dejá libre el vano central y ubicá las ventanas a igual distancia de la puerta.",
+      "reward": 45,
+      "rows": ["..S.S..", ".SSSSS.", "BBBBBBB", "BGBBBGB", "BBB.BBB", "SSS.SSS"]
+    },
+    "bodega": {
+      "name": "Bodega mendocina",
+      "lesson": "Un techo inclinado ayuda a evacuar el agua. Copiá la pendiente y dejá una entrada en el centro de la fachada.",
+      "reward": 45,
+      "rows": ["...O...", "..OOO..", ".OOOOO.", "BBBBBBB", "BGBOBGB", "BBBOBBB", "SSSSSSS"]
+    },
+    "mirador": {
+      "name": "Mirador del Iguazú",
+      "lesson": "Los miradores permiten observar el paisaje desde un punto seguro. Armá dos apoyos, un piso y una baranda que cubra el borde.",
+      "reward": 55,
+      "rows": ["F.F.F.F", "OOOOOOO", ".S...S.", ".S...S.", "SSSSSSS"]
+    }
+  }
+}
