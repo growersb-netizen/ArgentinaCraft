@@ -22,6 +22,7 @@ use pocketmine\event\entity\EntityDamageEvent;
 use pocketmine\player\GameMode;
 use pocketmine\item\StringToItemParser;
 use pocketmine\world\WorldCreationOptions;
+use pocketmine\world\World;
 use pocketmine\world\generator\Flat;
 use ArgentinaCraft\Core\Forms\SimpleForm;
 use pocketmine\command\Command;
@@ -40,6 +41,8 @@ use ArgentinaCraft\Core\Build\Interiors;
 use ArgentinaCraft\Core\Build\ArchitecturalDetail;
 use ArgentinaCraft\Core\Build\Caminito;
 use ArgentinaCraft\Core\Build\Corrientes;
+use ArgentinaCraft\Core\Build\AdventureSites;
+use ArgentinaCraft\Core\Entity\AttractionActor;
 use ArgentinaCraft\Core\Build\NightLighting;
 use ArgentinaCraft\Core\Entity\CityWalker;
 use ArgentinaCraft\Core\Build\Circuit;
@@ -84,6 +87,11 @@ class Main extends PluginBase implements Listener {
     private bool $penaltyBuilding = false;
     private ?string $detailBuilding = null;
     private bool $caminitoBuilding = false;
+    private ?string $adventureBuilding = null;
+    private AdventureRides $rides;
+    /** @var array<string, AttractionActor> */
+    private array $residents = [];
+
     private bool $corrientesBuilding = false;
     private bool $nightLightingBuilding = false;
     /** @var array<string, CityWalker> */
@@ -138,6 +146,8 @@ class Main extends PluginBase implements Listener {
         $this->models = $this->readJson("content/construction/models.json")["models"] ?? [];
         $this->getLogger()->info("Modelos de construcción: " . count($this->models));
         $this->ensureWorld("libre");
+        $this->rides = new AdventureRides();
+        $this->getScheduler()->scheduleRepeatingTask(new \pocketmine\scheduler\ClosureTask($this->rides->tick(...)), 2);
         $this->getScheduler()->scheduleDelayedTask(new \pocketmine\scheduler\ClosureTask(function (): void {
             $this->autoBuild();
             $this->refreshGuides(true);
@@ -150,6 +160,7 @@ class Main extends PluginBase implements Listener {
             $this->refreshCaminito();
             $this->refreshCorrientes();
             $this->refreshNightLighting();
+            $this->refreshAdventureSites();
         }), 20);
         $this->getScheduler()->scheduleRepeatingTask(new \pocketmine\scheduler\ClosureTask(function (): void {
             $this->refreshGuides();
@@ -162,6 +173,7 @@ class Main extends PluginBase implements Listener {
             $this->refreshCaminito();
             $this->refreshCorrientes();
             $this->refreshNightLighting();
+            $this->refreshAdventureSites();
         }), 40);
         $this->getLogger()->info("ArgentinaCraft Core listo. Portales: " . ($this->portals?->count() ?? 0) . ", provincias: " . count(self::PROVINCES));
     }
@@ -249,7 +261,11 @@ class Main extends PluginBase implements Listener {
         }
         $x = $position->getFloorX();
         $z = $position->getFloorZ();
-        return $interior ? Reserve::interior($x, $z) : Reserve::contains($x, $z);
+        if ($interior) {
+            return Reserve::interior($x, $z);
+        }
+        return Reserve::contains($x, $z) || ($this->db->getMeta("village:v1:" . $name) === "ready"
+            && Reserve::contains($x, $z, AdventureSites::RESERVE));
     }
 
     /** @param list<string> $msgs */
@@ -260,10 +276,13 @@ class Main extends PluginBase implements Listener {
     }
 
     public function onDisable(): void {
+        if (isset($this->rides)) {
+            $this->rides->shutdown();
+        }
         foreach ($this->getServer()->getOnlinePlayers() as $player) {
             $this->endPenaltyRound($player);
         }
-        foreach (array_merge($this->guides, $this->wildlife, $this->pedestrians) as $entity) {
+        foreach (array_merge($this->guides, $this->wildlife, $this->pedestrians, $this->residents) as $entity) {
             if (!$entity->isClosed()) {
                 $entity->close();
             }
@@ -300,6 +319,7 @@ class Main extends PluginBase implements Listener {
 
     public function onPlayerQuit(PlayerQuitEvent $event): void {
         $id = $event->getPlayer()->getId();
+        $this->rides->finish($id, false);
         unset($this->workshopRequests[$id], $this->activeCircuits[$id]);
         $this->endPenaltyRound($event->getPlayer());
         $this->portals?->forget($event->getPlayer());
@@ -421,6 +441,11 @@ class Main extends PluginBase implements Listener {
         $world = $player->getWorld();
         $name = $world->getFolderName();
         $p = $e->getBlock()->getPosition();
+        if ($e->getAction() === PlayerInteractEvent::RIGHT_CLICK_BLOCK
+            && $this->interactAdventureSite($player, $p)) {
+            $e->cancel();
+            return;
+        }
         $tile = $world->getTile($p);
         if ($name === PenaltyPitch::WORLD && $tile instanceof Sign && $this->db?->getMeta("penalty:v1") === "ready"
             && $p->getFloorX() === PenaltyPitch::BOARD[0] && $p->getFloorZ() === PenaltyPitch::BOARD[1]
@@ -757,7 +782,7 @@ class Main extends PluginBase implements Listener {
                 if ($y !== null && $p->teleport(new Location($x + 0.5, $y + 1, $z + 0.5, $world, 270, 0))) {
                     $this->applyMode($p);
                     $this->recordProvinceVisit($p, $name);
-                    $p->sendMessage(TF::GREEN . "Zona de supervivencia. Buscá madera para hacer tus primeras herramientas.");
+                    $p->sendMessage(TF::GREEN . "Zona de supervivencia. Seguí hacia el este para visitar la aldea y la cueva.");
                 }
             }));
     }
@@ -1210,6 +1235,129 @@ class Main extends PluginBase implements Listener {
         }
     }
 
+    private function refreshAdventureSites(): void {
+        if ($this->db === null || $this->adventureBuilding !== null || $this->reserveBuilding !== null) {
+            return;
+        }
+        $worlds = $this->getServer()->getWorldManager();
+        foreach (array_keys(self::PROVINCES) as $name) {
+            $world = $worlds->getWorldByName($name);
+            if ($world === null || $this->db->getMeta("reserve:v1:" . $name) === null) {
+                continue;
+            }
+            $key = "village:v1:" . $name;
+            if ($this->db->getMeta($key) !== "ready") {
+                $this->buildAdventureSite($world, $key, false);
+                return;
+            }
+            $y = $world->getSpawnLocation()->getFloorY();
+            foreach (AdventureSites::RESIDENTS as $i => [$x, $z]) {
+                $id = $name . ":" . $i;
+                if ((isset($this->residents[$id]) && !$this->residents[$id]->isClosed())
+                    || !$world->isChunkLoaded($x >> 4, $z >> 4)) {
+                    continue;
+                }
+                $actor = AttractionActor::create("villager", new Location($x + 0.5, $y, $z + 0.5, $world, 0, 0),
+                    function (Player $player) use ($i): void {
+                        $this->infoForm($player, ["Exploradora", "Minero", "Carpintera"][$i], [
+                            ["La mina queda al este. Entrá por el arco de piedra.", "Activá la palanca antes de tomar el carrito.",
+                                "En la reserva vieja podés conseguir madera y fabricar herramientas."][$i],
+                        ]);
+                    });
+                $actor->setNameTag(["Exploradora", "Minero", "Carpintera"][$i]);
+                $actor->spawnToAll();
+                $this->residents[$id] = $actor;
+            }
+        }
+        $world = $worlds->getWorldByName("buenos_aires");
+        if ($world !== null && $this->db->getMeta("park:v1") !== "ready"
+            && $this->db->getMeta("village:v1:buenos_aires") === "ready") {
+            $this->buildAdventureSite($world, "park:v1", true);
+        }
+    }
+
+    private function buildAdventureSite(World $world, string $key, bool $park): void {
+        $this->adventureBuilding = $key;
+        $name = $world->getFolderName();
+        BuildRunner::start($this, $world, $park ? AdventureSites::PARK : AdventureSites::RESERVE,
+            $park ? AdventureSites::park(...) : static fn(int $g): \Generator => AdventureSites::village($name, $g),
+            function (bool $ok, string $reason) use ($world, $key, $park): void {
+                $this->adventureBuilding = null;
+                if (!$ok) {
+                    $this->getLogger()->error($key . ": " . $reason);
+                    return;
+                }
+                $y = $world->getSpawnLocation()->getFloorY();
+                $signs = true;
+                foreach (AdventureSites::BOARDS as $ride => [$x, $z, $label]) {
+                    if ($park === ($ride !== "cave")) {
+                        $signs = Wayfinding::placeSign($world, $x, $y, $z, $label, "Tocá para subir") && $signs;
+                    }
+                }
+                if (!$park) {
+                    $signs = Wayfinding::placeSign($world, 177, $y, 1, "Aldea", "Cueva al este") && $signs;
+                }
+                $world->save(true);
+                if ($signs) {
+                    $this->db?->setMeta($key, "ready");
+                    $this->getLogger()->info($key . ": listo");
+                } else {
+                    $this->getLogger()->error($key . ": no se pudieron colocar todos los carteles");
+                }
+            }, 900);
+    }
+
+    private function interactAdventureSite(Player $player, Position $position): bool {
+        $world = $position->getWorld();
+        $name = $world->getFolderName();
+        $y = $world->getSpawnLocation()->getFloorY();
+        if ($position->getFloorY() !== $y) {
+            return false;
+        }
+        $x = $position->getFloorX();
+        $z = $position->getFloorZ();
+        $village = $this->db?->getMeta("village:v1:" . $name) === "ready";
+        if ($village && ($x === 201 || $x === 216) && $z === 2) {
+            $lever = $world->getBlock($position);
+            if (!$lever instanceof \pocketmine\block\Lever) {
+                return false;
+            }
+            $lit = !$lever->isActivated();
+            foreach ([201, 216] as $switchX) {
+                $world->setBlockAt($switchX, $y, 2, (clone $lever)->setActivated($lit));
+            }
+            foreach (AdventureSites::CAVE_LIGHTS as [$lampX, $lampZ]) {
+                $world->setBlockAt($lampX, $y + 4, $lampZ, VanillaBlocks::REDSTONE_LAMP()->setLit($lit));
+            }
+            $player->sendTip($lit ? "Luces de la cueva encendidas" : "Luces de la cueva apagadas");
+            return true;
+        }
+        if (!$world->getTile($position) instanceof Sign) {
+            return false;
+        }
+        foreach (AdventureSites::BOARDS as $ride => [$boardX, $boardZ]) {
+            if ($x === $boardX && $z === $boardZ && ($ride === "cave" ? $village
+                : ($name === "buenos_aires" && $this->db?->getMeta("park:v1") === "ready"))) {
+                $this->rides->start($player, $ride);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private function openAmusementPark(Player $player): void {
+        $world = $this->getServer()->getWorldManager()->getWorldByName("buenos_aires");
+        if ($world === null || $this->db?->getMeta("park:v1") !== "ready") {
+            $player->sendMessage("El parque todavía se está preparando.");
+            return;
+        }
+        if ($player->teleport(new Location(227.5, $world->getSpawnLocation()->getFloorY(), 17.5, $world, 0, 0))) {
+            $this->applyMode($player);
+            $this->recordProvinceVisit($player, "buenos_aires");
+            $player->sendMessage("Parque de diversiones · Tocá el cartel del juego para subir.");
+        }
+    }
+
     private function refreshNightLighting(): void {
         if ($this->db === null || $this->nightLightingBuilding || $this->corrientesBuilding
             || $this->db->getMeta("corrientes:v1") === null) {
@@ -1618,8 +1766,8 @@ class Main extends PluginBase implements Listener {
     // ---------------------------------------------------------------- menús (formularios)
 
     private function openMenu(Player $player): void {
-        $actions = ["provincias", "pasaporte", "misiones", "fauna", "logros", "tienda", "taller", "supervivencia", "circuitos", "penales", "libre", "hub"];
-        $labels  = ["Viajar a una provincia", "Mi pasaporte", "Mis misiones", "Bitácora de fauna", "Mis logros", "Tienda", "Taller de construcción", "Supervivencia en provincias", "Circuitos", "Penales en La Bombonera", "Mundo libre (construir)", "Volver al HUB"];
+        $actions = ["provincias", "pasaporte", "misiones", "fauna", "logros", "tienda", "taller", "supervivencia", "circuitos", "penales", "parque", "libre", "hub"];
+        $labels  = ["Viajar a una provincia", "Mi pasaporte", "Mis misiones", "Bitácora de fauna", "Mis logros", "Tienda", "Taller de construcción", "Supervivencia en provincias", "Circuitos", "Penales en La Bombonera", "Parque de diversiones", "Mundo libre (construir)", "Volver al HUB"];
         $player->sendForm(new SimpleForm("ArgentinaCraft", "¿Qué querés hacer?", $labels, function (Player $p, int $i) use ($actions): void {
             match ($actions[$i]) {
                 "provincias" => $this->openProvinces($p),
@@ -1630,6 +1778,7 @@ class Main extends PluginBase implements Listener {
                 "tienda"     => $this->openShop($p),
                 "taller"    => $this->openWorkshop($p),
                 "supervivencia" => $this->openReserves($p),
+                "parque" => $this->openAmusementPark($p),
                 "circuitos" => $this->openCircuitMap($p),
                 "penales"   => $this->visitPenaltyPitch($p),
                 "libre"      => $this->teleportToFree($p),
@@ -1816,6 +1965,8 @@ class Main extends PluginBase implements Listener {
 
     public function teleportToFree(Player $player): void {
         $this->ensureWorld("libre");
+        $this->rides = new AdventureRides();
+        $this->getScheduler()->scheduleRepeatingTask(new \pocketmine\scheduler\ClosureTask($this->rides->tick(...)), 2);
         $world = $this->getServer()->getWorldManager()->getWorldByName("libre");
         if ($world === null) {
             $player->sendMessage(TF::RED . "El mundo libre no está disponible ahora.");
