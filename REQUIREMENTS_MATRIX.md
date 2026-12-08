@@ -135,3 +135,9 @@ Economía: ya no se pagan monedas por teletransportarse; las pagan misiones y lo
 
 - La cancha tiene un arco con blancos de tres puntajes, marca de tiro y cartel interactivo. Se puede llegar desde el menú. Cada tanda tiene cinco lanzamientos físicos desde la marca y registra el mejor resultado en el pasaporte. Llegar a ocho puntos da una recompensa de 35 monedas una sola vez.
 - Pasaron 153 comprobaciones automatizadas. En una copia del servidor se comprobó la instalación del arco y la detección de un impacto físico en el blanco central, también tras reiniciar. Queda pendiente validar el uso de la pelota y una tanda completa desde el celular.
+
+## Acabados de las construcciones existentes
+
+- Buenos Aires: cornisas, balcón, pilastras, molduras e iluminación interior en la Casa Rosada. Nervaduras de color y aleros en Caminito. Barandas y luminarias laterales en La Bombonera.
+- Córdoba: cubierta inclinada de ladrillo, pórtico y acabados interiores en el archivo jesuítico. Postes, barandas y faroles en el muelle. Mendoza: fachada de la bodega en capas, vigas, faroles colgantes, postes de viñedo y luz en el acceso al refugio. Misiones: estratos de piedra y musgo detrás de las caídas, vegetación de borde y luz en la pasarela.
+- La mejora se aplica por lotes una vez por provincia. Dos arranques sobre una copia existente verificaron muestras de los acabados y comprobaron que entradas, exposiciones, cascadas y blancos de penales seguían intactos. Pasaron 153 comprobaciones de lógica. La valoración visual en Minecraft Bedrock sigue pendiente.

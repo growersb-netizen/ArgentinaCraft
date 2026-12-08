@@ -37,6 +37,7 @@ use ArgentinaCraft\Core\Build\VisitorStation;
 use ArgentinaCraft\Core\Build\Workshop;
 use ArgentinaCraft\Core\Build\Reserve;
 use ArgentinaCraft\Core\Build\Interiors;
+use ArgentinaCraft\Core\Build\ArchitecturalDetail;
 use ArgentinaCraft\Core\Build\Circuit;
 use ArgentinaCraft\Core\Build\PenaltyPitch;
 use pocketmine\entity\projectile\Snowball;
@@ -77,6 +78,7 @@ class Main extends PluginBase implements Listener {
     /** @var array<int,array{world:string,next:int,started:int}> */
     private array $activeCircuits = [];
     private bool $penaltyBuilding = false;
+    private ?string $detailBuilding = null;
     /** @var array<int,array{shots:int,score:int,projectile:?Snowball,token:string}> */
     private array $penaltyRounds = [];
     private ?PortalManager $portals = null;
@@ -135,6 +137,7 @@ class Main extends PluginBase implements Listener {
             $this->refreshInteriors();
             $this->refreshCircuits();
             $this->refreshPenaltyPitch();
+            $this->refreshArchitecturalDetail();
         }), 20);
         $this->getScheduler()->scheduleRepeatingTask(new \pocketmine\scheduler\ClosureTask(function (): void {
             $this->refreshGuides();
@@ -143,6 +146,7 @@ class Main extends PluginBase implements Listener {
             $this->refreshInteriors();
             $this->refreshCircuits();
             $this->refreshPenaltyPitch();
+            $this->refreshArchitecturalDetail();
         }), 40);
         $this->getLogger()->info("ArgentinaCraft Core listo. Portales: " . ($this->portals?->count() ?? 0) . ", provincias: " . count(self::PROVINCES));
     }
@@ -1082,6 +1086,35 @@ class Main extends PluginBase implements Listener {
             $this->db->finishQuest($id, "circuit:all");
         }
         $this->infoForm($player, "¡Llegaste a la meta!", $lines);
+    }
+
+    private function refreshArchitecturalDetail(): void {
+        if ($this->db === null || $this->detailBuilding !== null || $this->interiorsBuilding !== null
+            || $this->reserveBuilding !== null || $this->circuitBuilding !== null || $this->penaltyBuilding) {
+            return;
+        }
+        foreach (ArchitecturalDetail::BOUNDS as $name => $bounds) {
+            if ($this->db->getMeta("interiors:v1:" . $name) !== "ready"
+                || $this->db->getMeta("architectural-detail:v1:" . $name) !== null) {
+                continue;
+            }
+            $world = $this->getServer()->getWorldManager()->getWorldByName($name);
+            if ($world === null) {
+                continue;
+            }
+            $this->detailBuilding = $name;
+            BuildRunner::start($this, $world, $bounds, static fn(int $g): \Generator => ArchitecturalDetail::ops($name, $g),
+                function (bool $ok, string $reason) use ($name): void {
+                    $this->detailBuilding = null;
+                    if (!$ok) {
+                        $this->getLogger()->error("Acabados de " . $name . ": " . $reason);
+                        return;
+                    }
+                    $this->db?->setMeta("architectural-detail:v1:" . $name, "ready");
+                    $this->getLogger()->info("Acabados de " . $name . ": listos");
+                }, 1200);
+            return;
+        }
     }
 
     private function isAtExhibit(Position $position, array $exhibit): bool {
