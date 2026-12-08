@@ -37,6 +37,8 @@ use ArgentinaCraft\Core\Build\VisitorStation;
 use ArgentinaCraft\Core\Build\Workshop;
 use ArgentinaCraft\Core\Build\Reserve;
 use ArgentinaCraft\Core\Build\Interiors;
+use ArgentinaCraft\Core\Build\Circuit;
+use pocketmine\event\entity\EntityTeleportEvent;
 use pocketmine\entity\Entity;
 use pocketmine\block\tile\Sign;
 use ArgentinaCraft\Core\Entity\Guide;
@@ -66,6 +68,9 @@ class Main extends PluginBase implements Listener {
     private array $reserveRespawn = [];
     private ?string $reserveBuilding = null;
     private ?string $interiorsBuilding = null;
+    private ?string $circuitBuilding = null;
+    /** @var array<int,array{world:string,next:int,started:int}> */
+    private array $activeCircuits = [];
     private ?PortalManager $portals = null;
     private ?Catalog $catalog = null;
     private ?Engine $engine = null;
@@ -120,12 +125,14 @@ class Main extends PluginBase implements Listener {
             $this->refreshWildlife(true);
             $this->refreshReserves();
             $this->refreshInteriors();
+            $this->refreshCircuits();
         }), 20);
         $this->getScheduler()->scheduleRepeatingTask(new \pocketmine\scheduler\ClosureTask(function (): void {
             $this->refreshGuides();
             $this->refreshWildlife();
             $this->refreshReserves();
             $this->refreshInteriors();
+            $this->refreshCircuits();
         }), 40);
         $this->getLogger()->info("ArgentinaCraft Core listo. Portales: " . ($this->portals?->count() ?? 0) . ", provincias: " . count(self::PROVINCES));
     }
@@ -260,12 +267,21 @@ class Main extends PluginBase implements Listener {
     }
 
     public function onPlayerQuit(PlayerQuitEvent $event): void {
-        unset($this->workshopRequests[$event->getPlayer()->getId()]);
+        $id = $event->getPlayer()->getId();
+        unset($this->workshopRequests[$id], $this->activeCircuits[$id]);
         $this->portals?->forget($event->getPlayer());
         foreach ($this->guides as $guide) {
             $guide->forget($event->getPlayer());
         }
         $event->setQuitMessage(TF::GRAY . $event->getPlayer()->getName() . " se fue de ArgentinaCraft.");
+    }
+
+    public function onCircuitTeleport(EntityTeleportEvent $event): void {
+        $entity = $event->getEntity();
+        if ($entity instanceof Player && isset($this->activeCircuits[$entity->getId()])) {
+            unset($this->activeCircuits[$entity->getId()]);
+            $entity->sendTip("Circuito interrumpido por el viaje");
+        }
     }
 
     public function onPlayerMove(PlayerMoveEvent $event): void {
@@ -292,6 +308,7 @@ class Main extends PluginBase implements Listener {
             $this->applyMode($player, $to);
             $player->sendTip($this->inReserve($to) ? "Supervivencia · recolectá y construí" : "Zona turística protegida");
         }
+        $this->advanceCircuit($player, $to);
         $this->checkPortal($player, $to);
     }
 
@@ -361,6 +378,17 @@ class Main extends PluginBase implements Listener {
         $name = $world->getFolderName();
         $p = $e->getBlock()->getPosition();
         $tile = $world->getTile($p);
+        $course = $this->layout[$name]["circuit"] ?? null;
+        if ($tile instanceof Sign && $course !== null && $this->db?->getMeta("circuit:v1:" . $name) === "ready") {
+            [$x, $height, $z] = $course["board"];
+            if ($p->getFloorX() === $x && $p->getFloorZ() === $z
+                && $p->getFloorY() === $world->getSpawnLocation()->getFloorY() - 1 + $height
+                && $tile->getText()->getLines() === Wayfinding::signLines("Circuito", "Tocá: iniciar")) {
+                $e->cancel();
+                $this->showCircuit($player, $name, $course, $p);
+                return;
+            }
+        }
         if ($tile instanceof Sign && $this->db?->getMeta("interiors:v1:" . $name) === "ready") {
             foreach ($this->layout[$name]["exhibits"] ?? [] as $exhibit) {
                 if ($this->isAtExhibit($p, $exhibit)
@@ -719,6 +747,130 @@ class Main extends PluginBase implements Listener {
         }
     }
 
+    private function openCircuitMap(Player $player): void {
+        $worlds = array_values(array_filter(array_keys(self::PROVINCES), fn(string $name): bool => isset($this->layout[$name]["circuit"])));
+        $buttons = array_map(fn(string $name): string => $this->layout[$name]["circuit"]["name"], $worlds);
+        $player->sendForm(new SimpleForm("Circuitos", "Viajá a un cartel de salida y empezá el recorrido a pie.", $buttons,
+            function (Player $p, int $index) use ($worlds): void {
+                $name = $worlds[$index];
+                $world = $this->getServer()->getWorldManager()->getWorldByName($name);
+                if ($world === null || $this->db?->getMeta("circuit:v1:" . $name) !== "ready") {
+                    $p->sendMessage(TF::YELLOW . "El circuito todavía se está preparando.");
+                    return;
+                }
+                [$x, $height, $z] = $this->layout[$name]["circuit"]["board"];
+                $y = $world->getSpawnLocation()->getFloorY() - 1 + $height;
+                if ($p->teleport(new Location($x + 0.5, $y, $z + 2.5, $world, 180, 0))) {
+                    $this->applyMode($p);
+                    $this->recordProvinceVisit($p, $name);
+                    $p->sendTip("Tocá el cartel «Circuito» para empezar.");
+                }
+            }));
+    }
+
+    private function refreshCircuits(): void {
+        if ($this->db === null || $this->circuitBuilding !== null || $this->interiorsBuilding !== null || $this->reserveBuilding !== null) {
+            return;
+        }
+        foreach (array_keys(self::PROVINCES) as $name) {
+            $course = $this->layout[$name]["circuit"] ?? null;
+            if ($course === null || $this->db->getMeta("interiors:v1:" . $name) !== "ready"
+                || $this->db->getMeta("circuit:v1:" . $name) !== null) {
+                continue;
+            }
+            $world = $this->getServer()->getWorldManager()->getWorldByName($name);
+            if ($world === null) {
+                continue;
+            }
+            $this->circuitBuilding = $name;
+            BuildRunner::start($this, $world, Circuit::bounds($course), static fn(int $ground): \Generator => Circuit::ops($ground, $course),
+                function (bool $ok, string $reason) use ($world, $name, $course): void {
+                    $this->circuitBuilding = null;
+                    if (!$ok) {
+                        $this->getLogger()->error("Circuito " . $name . ": " . $reason);
+                        return;
+                    }
+                    [$x, $height, $z] = $course["board"];
+                    $y = $world->getSpawnLocation()->getFloorY() - 1 + $height;
+                    $board = Wayfinding::placeSign($world, $x, $y, $z, "Circuito", "Tocá: iniciar");
+                    $world->save(true);
+                    $this->db?->setMeta("circuit:v1:" . $name, $board ? "ready" : "partial");
+                    $this->getLogger()->info("Circuito " . $name . ": " . ($board ? "listo" : "falta el cartel"));
+                }, 800);
+            return;
+        }
+    }
+
+    private function showCircuit(Player $player, string $name, array $course, Position $board): void {
+        $best = $this->db?->getMeta("circuit:best:" . PlayerId::of($player) . ":" . $name);
+        $text = "Pisá las placas iluminadas en orden. La placa dorada es la meta. Podés repetir el circuito para mejorar tu marca.";
+        if ($best !== null) {
+            $text .= "\n\nTu mejor tiempo: " . Circuit::displayTime((int) $best);
+        }
+        $player->sendForm(new SimpleForm($course["name"], $text, ["Empezar", "Cerrar"],
+            function (Player $p, int $index) use ($name, $course, $board): void {
+                $position = $p->getPosition();
+                if ($index !== 0 || $position->getWorld() !== $board->getWorld()
+                    || $position->distanceSquared($board) > 36 || $p->getGamemode() !== GameMode::ADVENTURE()) {
+                    return;
+                }
+                $this->activeCircuits[$p->getId()] = ["world" => $name, "next" => 0, "started" => hrtime(true)];
+                [$x, , $z] = $course["checkpoints"][0];
+                $p->sendMessage(TF::AQUA . "¡Ya! Primera placa: X " . $x . ", Z " . $z . ".");
+            }));
+    }
+
+    private function advanceCircuit(Player $player, Position $position): void {
+        $pid = $player->getId();
+        $active = $this->activeCircuits[$pid] ?? null;
+        if ($active === null || $this->db === null) {
+            return;
+        }
+        $name = $active["world"];
+        $elapsed = (int) ((hrtime(true) - $active["started"]) / 1_000_000);
+        if ($position->getWorld()->getFolderName() !== $name || $player->getGamemode() !== GameMode::ADVENTURE() || $elapsed > 15 * 60_000) {
+            unset($this->activeCircuits[$pid]);
+            return;
+        }
+        $course = $this->layout[$name]["circuit"];
+        $points = $course["checkpoints"];
+        $ground = $position->getWorld()->getSpawnLocation()->getFloorY() - 1;
+        $next = $active["next"];
+        if (!Circuit::reaches($points[$next], $position->x, $position->y - $ground, $position->z)) {
+            return;
+        }
+        if (isset($points[$next + 1])) {
+            $this->activeCircuits[$pid]["next"] = $next + 1;
+            [$x, , $z] = $points[$next + 1];
+            $player->sendTip("Punto " . ($next + 1) . "/" . count($points) . " · Siguiente: X " . $x . ", Z " . $z);
+            return;
+        }
+
+        unset($this->activeCircuits[$pid]);
+        $id = PlayerId::of($player);
+        $record = "circuit:best:" . $id . ":" . $name;
+        $best = $this->db->getMeta($record);
+        $improved = $best === null || $elapsed < (int) $best;
+        if ($improved) {
+            $this->db->setMeta($record, (string) $elapsed);
+        }
+        $paid = $this->db->award($id, 20, $course["name"], "circuit:" . $name);
+        $this->celebrateDiscovery($player);
+        $time = Circuit::displayTime($elapsed);
+        $lines = [$course["name"], "Tiempo: " . $time . ($improved ? " · nueva marca personal" : ""),
+            $paid ? "Ganaste 20 monedas por completar este circuito por primera vez."
+                : "Tu mejor marca: " . Circuit::displayTime($best === null ? $elapsed : min((int) $best, $elapsed))];
+        $remaining = count(array_filter(array_keys(self::PROVINCES), fn(string $world): bool =>
+            $this->db->getMeta("circuit:best:" . $id . ":" . $world) === null));
+        if ($remaining === 0 && $this->db->award($id, 50, "Explorador de circuitos", "circuit:all")) {
+            $lines[] = "¡Completaste los cuatro circuitos! Ganaste 50 monedas y el título Explorador de circuitos.";
+        }
+        if ($remaining === 0) {
+            $this->db->finishQuest($id, "circuit:all");
+        }
+        $this->infoForm($player, "¡Llegaste a la meta!", $lines);
+    }
+
     private function isAtExhibit(Position $position, array $exhibit): bool {
         $ground = $position->getWorld()->getSpawnLocation()->getFloorY() - 1;
         return $position->getFloorX() === $exhibit["x"] && $position->getFloorZ() === $exhibit["z"]
@@ -1025,6 +1177,16 @@ class Main extends PluginBase implements Listener {
                 }
             }
         }
+        foreach (array_keys(self::PROVINCES) as $world) {
+            $course = $this->layout[$world]["circuit"] ?? null;
+            $best = $this->db?->getMeta("circuit:best:" . $id . ":" . $world);
+            if ($course !== null && $best !== null) {
+                $lines[] = TF::AQUA . $course["name"] . ": " . Circuit::displayTime((int) $best);
+            }
+        }
+        if ($this->db?->questDone($id, "circuit:all")) {
+            $lines[] = TF::GOLD . "Título: Explorador de circuitos";
+        }
         $lines[] = TF::AQUA . "Exposiciones: " . $visited . " de " . $total;
         $lines[] = TF::GOLD . "Monedas: " . ($this->db?->coins($id) ?? 0);
         return $lines;
@@ -1081,8 +1243,8 @@ class Main extends PluginBase implements Listener {
     // ---------------------------------------------------------------- menús (formularios)
 
     private function openMenu(Player $player): void {
-        $actions = ["provincias", "pasaporte", "misiones", "fauna", "logros", "tienda", "taller", "supervivencia", "libre", "hub"];
-        $labels  = ["Viajar a una provincia", "Mi pasaporte", "Mis misiones", "Bitácora de fauna", "Mis logros", "Tienda", "Taller de construcción", "Supervivencia en provincias", "Mundo libre (construir)", "Volver al HUB"];
+        $actions = ["provincias", "pasaporte", "misiones", "fauna", "logros", "tienda", "taller", "supervivencia", "circuitos", "libre", "hub"];
+        $labels  = ["Viajar a una provincia", "Mi pasaporte", "Mis misiones", "Bitácora de fauna", "Mis logros", "Tienda", "Taller de construcción", "Supervivencia en provincias", "Circuitos", "Mundo libre (construir)", "Volver al HUB"];
         $player->sendForm(new SimpleForm("ArgentinaCraft", "¿Qué querés hacer?", $labels, function (Player $p, int $i) use ($actions): void {
             match ($actions[$i]) {
                 "provincias" => $this->openProvinces($p),
@@ -1093,6 +1255,7 @@ class Main extends PluginBase implements Listener {
                 "tienda"     => $this->openShop($p),
                 "taller"    => $this->openWorkshop($p),
                 "supervivencia" => $this->openReserves($p),
+                "circuitos" => $this->openCircuitMap($p),
                 "libre"      => $this->teleportToFree($p),
                 "hub"        => $this->teleportToHub($p),
             };

@@ -124,3 +124,9 @@ Economía: ya no se pagan monedas por teletransportarse; las pagan misiones y lo
 - En Córdoba se amuebló el archivo jesuítico y se agregó una estación con muelle en el San Roque. En Mendoza hay una sala de barricas y un refugio en la cara oeste de la montaña unido a un sendero iluminado. En Misiones hay una estación de selva y una pasarela hacia el mirador.
 - Nueve exposiciones se abren tocando sus carteles. Cada una tiene una explicación, una pregunta y recompensa de una sola vez. El pasaporte muestra cuántas se visitaron.
 - Pasaron 143 comprobaciones automatizadas. En Axolotl-PM verifiqué nueve carteles físicos, catorce puertas de la avenida y muebles detrás de cada entrada. En una copia existente se aplicó la mejora sin reiniciar la generación de los mundos. La prueba con cliente Bedrock de los recorridos, la visibilidad y las exposiciones sigue pendiente.
+
+## Circuitos a pie
+
+- Cuatro recorridos repetibles: avenida porteña, camino al San Roque, senda al refugio andino y pasarela del Iguazú. Se accede desde el menú o tocando el cartel de salida.
+- Hay 23 placas que se pisan en orden. El juego indica la siguiente, registra el mejor tiempo en el pasaporte y entrega 20 monedas por circuito una sola vez. Completar los cuatro agrega 50 monedas y el título Explorador de circuitos. Un teletransporte interrumpe el intento.
+- Pasaron 148 comprobaciones automatizadas. Dos arranques aislados confirmaron los cuatro carteles, las 23 placas con espacio libre encima y la conservación de los mundos. Pendientes las carreras completas y la interfaz desde un cliente Bedrock real.

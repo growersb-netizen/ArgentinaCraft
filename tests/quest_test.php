@@ -10,6 +10,9 @@ require $src . "Quest/Engine.php";
 require $src . "Build/Workshop.php";
 require $src . "Build/Reserve.php";
 require $src . "Build/Interiors.php";
+require $src . "Build/Circuit.php";
+
+use ArgentinaCraft\Core\Build\Circuit;
 
 use ArgentinaCraft\Core\Build\Interiors;
 
@@ -251,6 +254,21 @@ foreach (Interiors::BOUNDS as $name => $bounds) {
 check("nueve exposiciones publicadas", $exhibitCount === 9);
 check("una exposición no paga dos veces", $db->award($R, 12, "Sala de Mayo", "exhibit:buenos_aires:casa_mayo")
     && !$db->award($R, 12, "Sala de Mayo", "exhibit:buenos_aires:casa_mayo"));
+
+foreach (array_keys(Interiors::BOUNDS) as $province) {
+    $course = $layout[$province]["circuit"];
+    $points = $course["checkpoints"];
+    $ordered = count($points) >= 5;
+    foreach ($points as $i => [$x, $height, $z]) {
+        $ordered = $ordered && Circuit::reaches($points[$i], $x + 0.5, $height, $z + 0.5)
+            && !Circuit::reaches($points[$i], $x + 0.5, $height + 2, $z + 0.5);
+        if ($i > 0) {
+            $ordered = $ordered && !Circuit::reaches($points[$i - 1], $x + 0.5, $height, $z + 0.5);
+        }
+    }
+    check("puntos del circuito distinguibles: " . $province, $ordered);
+}
+check("marca personal en segundos", Circuit::displayTime(23456) === "23,46 s");
 
 $db->close();
 foreach ([$f, "$f-wal", "$f-shm"] as $x) { @unlink($x); }
