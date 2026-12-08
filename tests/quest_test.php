@@ -11,6 +11,9 @@ require $src . "Build/Workshop.php";
 require $src . "Build/Reserve.php";
 require $src . "Build/Interiors.php";
 require $src . "Build/Circuit.php";
+require $src . "Build/PenaltyPitch.php";
+
+use ArgentinaCraft\Core\Build\PenaltyPitch;
 
 use ArgentinaCraft\Core\Build\Circuit;
 
@@ -269,6 +272,13 @@ foreach (array_keys(Interiors::BOUNDS) as $province) {
     check("puntos del circuito distinguibles: " . $province, $ordered);
 }
 check("marca personal en segundos", Circuit::displayTime(23456) === "23,46 s");
+
+check("penales: centro un punto", PenaltyPitch::points(85, 2, PenaltyPitch::GOAL_Z) === 1);
+check("penales: lateral dos puntos", PenaltyPitch::points(81, 2, PenaltyPitch::GOAL_Z) === 2);
+check("penales: ángulo superior tres puntos", PenaltyPitch::points(89, 3, PenaltyPitch::GOAL_Z) === 3);
+check("penales: postes y otros planos no puntúan", PenaltyPitch::points(80, 2, PenaltyPitch::GOAL_Z) === 0
+    && PenaltyPitch::points(85, 2, PenaltyPitch::GOAL_Z - 1) === 0);
+check("penales: la ronda tiene cinco tiros", PenaltyPitch::ATTEMPTS === 5);
 
 $db->close();
 foreach ([$f, "$f-wal", "$f-shm"] as $x) { @unlink($x); }

@@ -38,6 +38,11 @@ use ArgentinaCraft\Core\Build\Workshop;
 use ArgentinaCraft\Core\Build\Reserve;
 use ArgentinaCraft\Core\Build\Interiors;
 use ArgentinaCraft\Core\Build\Circuit;
+use ArgentinaCraft\Core\Build\PenaltyPitch;
+use pocketmine\entity\projectile\Snowball;
+use pocketmine\event\entity\ProjectileHitBlockEvent;
+use pocketmine\event\player\PlayerItemUseEvent;
+use pocketmine\item\VanillaItems;
 use pocketmine\event\entity\EntityTeleportEvent;
 use pocketmine\entity\Entity;
 use pocketmine\block\tile\Sign;
@@ -71,6 +76,9 @@ class Main extends PluginBase implements Listener {
     private ?string $circuitBuilding = null;
     /** @var array<int,array{world:string,next:int,started:int}> */
     private array $activeCircuits = [];
+    private bool $penaltyBuilding = false;
+    /** @var array<int,array{shots:int,score:int,projectile:?Snowball,token:string}> */
+    private array $penaltyRounds = [];
     private ?PortalManager $portals = null;
     private ?Catalog $catalog = null;
     private ?Engine $engine = null;
@@ -126,6 +134,7 @@ class Main extends PluginBase implements Listener {
             $this->refreshReserves();
             $this->refreshInteriors();
             $this->refreshCircuits();
+            $this->refreshPenaltyPitch();
         }), 20);
         $this->getScheduler()->scheduleRepeatingTask(new \pocketmine\scheduler\ClosureTask(function (): void {
             $this->refreshGuides();
@@ -133,6 +142,7 @@ class Main extends PluginBase implements Listener {
             $this->refreshReserves();
             $this->refreshInteriors();
             $this->refreshCircuits();
+            $this->refreshPenaltyPitch();
         }), 40);
         $this->getLogger()->info("ArgentinaCraft Core listo. Portales: " . ($this->portals?->count() ?? 0) . ", provincias: " . count(self::PROVINCES));
     }
@@ -231,6 +241,9 @@ class Main extends PluginBase implements Listener {
     }
 
     public function onDisable(): void {
+        foreach ($this->getServer()->getOnlinePlayers() as $player) {
+            $this->endPenaltyRound($player);
+        }
         foreach (array_merge($this->guides, $this->wildlife) as $entity) {
             if (!$entity->isClosed()) {
                 $entity->close();
@@ -269,6 +282,7 @@ class Main extends PluginBase implements Listener {
     public function onPlayerQuit(PlayerQuitEvent $event): void {
         $id = $event->getPlayer()->getId();
         unset($this->workshopRequests[$id], $this->activeCircuits[$id]);
+        $this->endPenaltyRound($event->getPlayer());
         $this->portals?->forget($event->getPlayer());
         foreach ($this->guides as $guide) {
             $guide->forget($event->getPlayer());
@@ -278,6 +292,9 @@ class Main extends PluginBase implements Listener {
 
     public function onCircuitTeleport(EntityTeleportEvent $event): void {
         $entity = $event->getEntity();
+        if ($entity instanceof Player) {
+            $this->endPenaltyRound($entity);
+        }
         if ($entity instanceof Player && isset($this->activeCircuits[$entity->getId()])) {
             unset($this->activeCircuits[$entity->getId()]);
             $entity->sendTip("Circuito interrumpido por el viaje");
@@ -374,10 +391,26 @@ class Main extends PluginBase implements Listener {
 
     public function onInteract(PlayerInteractEvent $e): void {
         $player = $e->getPlayer();
+        if ($e->getAction() === PlayerInteractEvent::RIGHT_CLICK_BLOCK) {
+            $tag = $e->getItem()->getNamedTag()->getString(PenaltyPitch::BALL_TAG, "");
+            if ($tag !== "") {
+                $e->cancel();
+                $this->shootPenalty($player, $tag, $player->getDirectionVector());
+                return;
+            }
+        }
         $world = $player->getWorld();
         $name = $world->getFolderName();
         $p = $e->getBlock()->getPosition();
         $tile = $world->getTile($p);
+        if ($name === PenaltyPitch::WORLD && $tile instanceof Sign && $this->db?->getMeta("penalty:v1") === "ready"
+            && $p->getFloorX() === PenaltyPitch::BOARD[0] && $p->getFloorZ() === PenaltyPitch::BOARD[1]
+            && $p->getFloorY() === $world->getSpawnLocation()->getFloorY()
+            && $tile->getText()->getLines() === Wayfinding::signLines("Penales", "Tocá: jugar")) {
+            $e->cancel();
+            $this->showPenaltyRules($player, $p);
+            return;
+        }
         $course = $this->layout[$name]["circuit"] ?? null;
         if ($tile instanceof Sign && $course !== null && $this->db?->getMeta("circuit:v1:" . $name) === "ready") {
             [$x, $height, $z] = $course["board"];
@@ -766,6 +799,186 @@ class Main extends PluginBase implements Listener {
                     $p->sendTip("Tocá el cartel «Circuito» para empezar.");
                 }
             }));
+    }
+
+    private function refreshPenaltyPitch(): void {
+        if ($this->db === null || $this->penaltyBuilding || $this->db->getMeta("penalty:v1") !== null
+            || $this->db->getMeta("interiors:v1:" . PenaltyPitch::WORLD) !== "ready") {
+            return;
+        }
+        $world = $this->getServer()->getWorldManager()->getWorldByName(PenaltyPitch::WORLD);
+        if ($world === null) {
+            return;
+        }
+        $this->penaltyBuilding = true;
+        BuildRunner::start($this, $world, [79, 54, 91, 65], PenaltyPitch::ops(...),
+            function (bool $ok, string $reason) use ($world): void {
+                $this->penaltyBuilding = false;
+                if (!$ok) {
+                    $this->getLogger()->error("Penales: " . $reason);
+                    return;
+                }
+                [$x, $z] = PenaltyPitch::BOARD;
+                $board = Wayfinding::placeSign($world, $x, $world->getSpawnLocation()->getFloorY(), $z, "Penales", "Tocá: jugar");
+                $world->save(true);
+                $this->db?->setMeta("penalty:v1", $board ? "ready" : "partial");
+                $this->getLogger()->info("Penales de La Bombonera: " . ($board ? "listos" : "falta el cartel"));
+            });
+    }
+
+    private function visitPenaltyPitch(Player $player): void {
+        $world = $this->getServer()->getWorldManager()->getWorldByName(PenaltyPitch::WORLD);
+        if ($world === null || $this->db?->getMeta("penalty:v1") !== "ready") {
+            $player->sendMessage(TF::YELLOW . "La cancha todavía se está preparando.");
+            return;
+        }
+        [$x, $z] = PenaltyPitch::BOARD;
+        $y = $world->getSpawnLocation()->getFloorY();
+        if ($player->teleport(new Location($x + 0.5, $y, $z - 2.5, $world, 0, 0))) {
+            $this->applyMode($player);
+            $this->recordProvinceVisit($player, PenaltyPitch::WORLD);
+            $player->sendTip("Tocá el cartel «Penales» para jugar.");
+        }
+    }
+
+    private function showPenaltyRules(Player $player, Position $board): void {
+        $best = $this->db?->getMeta("penalty:best:" . PlayerId::of($player));
+        $text = "Cinco tiros. Parate en la luz blanca, elegí la pelota del inventario y usala mirando al arco. Los blancos azules valen 1, los celestes 2 y los dorados 3.";
+        if ($best !== null) {
+            $text .= "\n\nTu mejor puntaje: " . $best . "/15";
+        }
+        $player->sendForm(new SimpleForm("Penales en La Bombonera", $text, ["Jugar", "Cerrar"],
+            function (Player $p, int $index) use ($board): void {
+                if ($index !== 0 || $p->getWorld() !== $board->getWorld()
+                    || $p->getPosition()->distanceSquared($board) > 36 || $p->getGamemode() !== GameMode::ADVENTURE()) {
+                    return;
+                }
+                $this->endPenaltyRound($p);
+                [$x, $z] = PenaltyPitch::SHOT;
+                if (!$p->teleport(new Location($x + 0.5, $board->y, $z + 0.5, $p->getWorld(), 0, 0))) {
+                    return;
+                }
+                $token = bin2hex(random_bytes(12));
+                $ball = VanillaItems::SNOWBALL()->setCustomName("Pelota de práctica");
+                $ball->getNamedTag()->setString(PenaltyPitch::BALL_TAG, $token);
+                if (!$p->getInventory()->canAddItem($ball)) {
+                    $p->sendMessage(TF::YELLOW . "Dejá un espacio libre en tu inventario para la pelota.");
+                    return;
+                }
+                $p->getInventory()->addItem($ball);
+                $this->penaltyRounds[$p->getId()] = ["shots" => 0, "score" => 0, "projectile" => null, "token" => $token];
+                $p->sendMessage(TF::AQUA . "Elegí la Pelota de práctica y usala mirando al arco.");
+            }));
+    }
+
+    public function onPenaltyBallUse(PlayerItemUseEvent $event): void {
+        $tag = $event->getItem()->getNamedTag()->getString(PenaltyPitch::BALL_TAG, "");
+        if ($tag === "") {
+            return;
+        }
+        $event->cancel();
+        $this->shootPenalty($event->getPlayer(), $tag, $event->getDirectionVector());
+    }
+
+    private function shootPenalty(Player $player, string $tag, Vector3 $direction): void {
+        $id = $player->getId();
+        $round = $this->penaltyRounds[$id] ?? null;
+        if ($round === null || $round["token"] !== $tag || $player->getWorld()->getFolderName() !== PenaltyPitch::WORLD
+            || $player->getGamemode() !== GameMode::ADVENTURE()) {
+            return;
+        }
+        if ($round["projectile"] !== null) {
+            return;
+        }
+        [$x, $z] = PenaltyPitch::SHOT;
+        $y = $player->getWorld()->getSpawnLocation()->getFloorY();
+        if ($player->getPosition()->distanceSquared(new Vector3($x + 0.5, $y, $z + 0.5)) > 4.0) {
+            $player->sendTip("Parate sobre la luz blanca para tirar");
+            return;
+        }
+        $world = $player->getWorld();
+        if ($world->loadChunk($x >> 4, PenaltyPitch::GOAL_Z >> 4) === null) {
+            $player->sendTip("El arco todavía se está cargando");
+            return;
+        }
+        $eye = $player->getEyePos();
+        $location = Location::fromObject($eye, $world,
+            $player->getLocation()->yaw, $player->getLocation()->pitch);
+        $projectile = new Snowball($location, $player);
+        $projectile->setCanSaveWithChunk(false);
+        $projectile->setMotion($direction->multiply(1.45));
+        $this->penaltyRounds[$id]["projectile"] = $projectile;
+        $projectile->spawnToAll();
+
+        $this->getScheduler()->scheduleDelayedTask(new \pocketmine\scheduler\ClosureTask(function () use ($player, $projectile): void {
+            if (($this->penaltyRounds[$player->getId()]["projectile"] ?? null) === $projectile) {
+                $this->scorePenalty($player, 0);
+            }
+        }), 32);
+    }
+
+    public function onPenaltyHit(ProjectileHitBlockEvent $event): void {
+        $projectile = $event->getEntity();
+        $player = $projectile->getOwningEntity();
+        if (!$player instanceof Player || ($this->penaltyRounds[$player->getId()]["projectile"] ?? null) !== $projectile) {
+            return;
+        }
+        $block = $event->getBlockHit()->getPosition();
+        $ground = $block->getWorld()->getSpawnLocation()->getFloorY() - 1;
+        $this->scorePenalty($player, PenaltyPitch::points($block->getFloorX(), $block->getFloorY() - $ground, $block->getFloorZ()));
+    }
+
+    private function scorePenalty(Player $player, int $points): void {
+        $id = $player->getId();
+        $round = $this->penaltyRounds[$id];
+        if (!$round["projectile"]->isClosed()) {
+            $round["projectile"]->flagForDespawn();
+        }
+        $round["projectile"] = null;
+        $round["shots"]++;
+        $round["score"] += $points;
+        $this->penaltyRounds[$id] = $round;
+        if ($round["shots"] < PenaltyPitch::ATTEMPTS) {
+            $player->sendTip(($points > 0 ? "+" . $points . " puntos" : "Tiro afuera") . " · "
+                . $round["shots"] . "/5 tiros · Total: " . $round["score"]);
+            return;
+        }
+
+        $this->endPenaltyRound($player);
+        $xuid = PlayerId::of($player);
+        $key = "penalty:best:" . $xuid;
+        $best = (int) ($this->db?->getMeta($key) ?? 0);
+        if ($round["score"] > $best) {
+            $best = $round["score"];
+            $this->db?->setMeta($key, (string) $best);
+        }
+        $paid = $round["score"] >= 8 && ($this->db?->award($xuid, 35, "Penales de La Bombonera", "penalty:first-eight") ?? false);
+        if ($round["score"] > 0) {
+            $this->celebrateDiscovery($player);
+        }
+        $lines = ["Puntaje: " . $round["score"] . "/15", "Mejor marca: " . $best . "/15"];
+        if ($paid) {
+            $lines[] = "¡Superaste los 8 puntos y ganaste 35 monedas!";
+        }
+        $this->infoForm($player, "Terminó la tanda", $lines);
+    }
+
+    private function endPenaltyRound(Player $player): void {
+        $id = $player->getId();
+        $round = $this->penaltyRounds[$id] ?? null;
+        unset($this->penaltyRounds[$id]);
+        if ($round === null) {
+            return;
+        }
+        if ($round["projectile"] !== null && !$round["projectile"]->isClosed()) {
+            $round["projectile"]->flagForDespawn();
+        }
+        $inventory = $player->getInventory();
+        foreach ($inventory->getContents() as $slot => $item) {
+            if ($item->getNamedTag()->getString(PenaltyPitch::BALL_TAG, "") === $round["token"]) {
+                $inventory->clear($slot);
+            }
+        }
     }
 
     private function refreshCircuits(): void {
@@ -1187,6 +1400,10 @@ class Main extends PluginBase implements Listener {
         if ($this->db?->questDone($id, "circuit:all")) {
             $lines[] = TF::GOLD . "Título: Explorador de circuitos";
         }
+        $penalties = $this->db?->getMeta("penalty:best:" . $id);
+        if ($penalties !== null) {
+            $lines[] = TF::AQUA . "Penales en La Bombonera: " . $penalties . "/15";
+        }
         $lines[] = TF::AQUA . "Exposiciones: " . $visited . " de " . $total;
         $lines[] = TF::GOLD . "Monedas: " . ($this->db?->coins($id) ?? 0);
         return $lines;
@@ -1243,8 +1460,8 @@ class Main extends PluginBase implements Listener {
     // ---------------------------------------------------------------- menús (formularios)
 
     private function openMenu(Player $player): void {
-        $actions = ["provincias", "pasaporte", "misiones", "fauna", "logros", "tienda", "taller", "supervivencia", "circuitos", "libre", "hub"];
-        $labels  = ["Viajar a una provincia", "Mi pasaporte", "Mis misiones", "Bitácora de fauna", "Mis logros", "Tienda", "Taller de construcción", "Supervivencia en provincias", "Circuitos", "Mundo libre (construir)", "Volver al HUB"];
+        $actions = ["provincias", "pasaporte", "misiones", "fauna", "logros", "tienda", "taller", "supervivencia", "circuitos", "penales", "libre", "hub"];
+        $labels  = ["Viajar a una provincia", "Mi pasaporte", "Mis misiones", "Bitácora de fauna", "Mis logros", "Tienda", "Taller de construcción", "Supervivencia en provincias", "Circuitos", "Penales en La Bombonera", "Mundo libre (construir)", "Volver al HUB"];
         $player->sendForm(new SimpleForm("ArgentinaCraft", "¿Qué querés hacer?", $labels, function (Player $p, int $i) use ($actions): void {
             match ($actions[$i]) {
                 "provincias" => $this->openProvinces($p),
@@ -1256,6 +1473,7 @@ class Main extends PluginBase implements Listener {
                 "taller"    => $this->openWorkshop($p),
                 "supervivencia" => $this->openReserves($p),
                 "circuitos" => $this->openCircuitMap($p),
+                "penales"   => $this->visitPenaltyPitch($p),
                 "libre"      => $this->teleportToFree($p),
                 "hub"        => $this->teleportToHub($p),
             };

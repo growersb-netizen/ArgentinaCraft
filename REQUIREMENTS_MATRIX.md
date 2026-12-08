@@ -130,3 +130,8 @@ Economía: ya no se pagan monedas por teletransportarse; las pagan misiones y lo
 - Cuatro recorridos repetibles: avenida porteña, camino al San Roque, senda al refugio andino y pasarela del Iguazú. Se accede desde el menú o tocando el cartel de salida.
 - Hay 23 placas que se pisan en orden. El juego indica la siguiente, registra el mejor tiempo en el pasaporte y entrega 20 monedas por circuito una sola vez. Completar los cuatro agrega 50 monedas y el título Explorador de circuitos. Un teletransporte interrumpe el intento.
 - Pasaron 148 comprobaciones automatizadas. Dos arranques aislados confirmaron los cuatro carteles, las 23 placas con espacio libre encima y la conservación de los mundos. Pendientes las carreras completas y la interfaz desde un cliente Bedrock real.
+
+## Penales en La Bombonera
+
+- La cancha tiene un arco con blancos de tres puntajes, marca de tiro y cartel interactivo. Se puede llegar desde el menú. Cada tanda tiene cinco lanzamientos físicos desde la marca y registra el mejor resultado en el pasaporte. Llegar a ocho puntos da una recompensa de 35 monedas una sola vez.
+- Pasaron 153 comprobaciones automatizadas. En una copia del servidor se comprobó la instalación del arco y la detección de un impacto físico en el blanco central, también tras reiniciar. Queda pendiente validar el uso de la pelota y una tanda completa desde el celular.
