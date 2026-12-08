@@ -91,7 +91,7 @@ final class Catalog {
             $this->errors[] = "misión $id: logro '$ach' no existe";
         }
         foreach (array_keys($q["rewards"] ?? []) as $k) {
-            if (!in_array($k, ["coins", "achievement"], true)) {
+            if (!in_array($k, ["coins", "achievement", "experience", "title", "stamp"], true)) {
                 $this->warnings[] = "misión $id: la recompensa '$k' todavía no se entrega";
             }
         }

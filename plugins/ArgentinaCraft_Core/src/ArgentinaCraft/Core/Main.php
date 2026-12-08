@@ -32,6 +32,7 @@ use pocketmine\math\Vector3;
 use pocketmine\world\Position;
 use ArgentinaCraft\Core\Build\BuildRunner;
 use ArgentinaCraft\Core\Build\HubBlueprint;
+use ArgentinaCraft\Core\Build\Wayfinding;
 use ArgentinaCraft\Core\Build\BuenosAiresBlueprint;
 use ArgentinaCraft\Core\Build\ProvinceBlueprints;
 use ArgentinaCraft\Core\Portal\PortalManager;
@@ -209,18 +210,24 @@ class Main extends PluginBase implements Listener {
     public function onPlayerMove(PlayerMoveEvent $event): void {
         $to = $event->getTo();
         $from = $event->getFrom();
-        if ($to->getFloorX() === $from->getFloorX() && $to->getFloorZ() === $from->getFloorZ()) {
+        $player = $event->getPlayer();
+        $world = $to->getWorld();
+        if ($from->getWorld() !== $world) {
             return;
         }
-        $player = $event->getPlayer();
-        $this->checkPortal($player);
-        if ($this->engine !== null) {
-            $id = PlayerId::of($player);
-            $world = $player->getWorld()->getFolderName();
-            $this->tell($player, $this->engine->onWalk($id, $world, hypot($to->x - $from->x, $to->z - $from->z)));
-            $groundY = $player->getWorld()->getSpawnLocation()->getFloorY() - 1;
-            $this->tell($player, $this->engine->onPosition($id, $world, $to->x, $to->z, null, $to->y - $groundY));
+        $meters = hypot($to->x - $from->x, $to->z - $from->z);
+        if ($this->engine !== null && $meters > 0) {
+            $this->tell($player, $this->engine->onWalk(PlayerId::of($player), $world->getFolderName(), $meters));
         }
+        if ($to->getFloorX() === $from->getFloorX() && $to->getFloorY() === $from->getFloorY()
+            && $to->getFloorZ() === $from->getFloorZ()) {
+            return;
+        }
+        if ($this->engine !== null) {
+            $groundY = $world->getSpawnLocation()->getFloorY() - 1;
+            $this->tell($player, $this->engine->onPosition(PlayerId::of($player), $world->getFolderName(), $to->x, $to->z, null, $to->y - $groundY));
+        }
+        $this->checkPortal($player, $to);
     }
 
     // ---------------------------------------------------------------- protección
@@ -281,19 +288,24 @@ class Main extends PluginBase implements Listener {
             "pasaporte" => $this->infoForm($player, "Tu pasaporte", $this->passportLines($player)),
             "tienda"    => $this->openShop($player),
             "logros"    => $this->infoForm($player, "Tus logros", $this->achievementLines($player)),
-            default     => $this->openMenu($player),
+            default     => $this->infoForm($player, "Guía de ArgentinaCraft", [
+                "Caminá por los portales para viajar. Cada provincia tiene un portal de vuelta.",
+                "Seguí los senderos y leé los carteles para encontrar los lugares turísticos.",
+                "Usá /misiones para ver tu próximo objetivo y /pasaporte para ver tu progreso.",
+                "Con /hub podés volver a la plaza en cualquier momento.",
+            ]),
         };
     }
 
     // ---------------------------------------------------------------- portales
 
-    private function checkPortal(Player $player): void {
+    private function checkPortal(Player $player, Position $position): void {
         if ($this->portals === null) {
             return;
         }
-        $world = $player->getWorld();
+        $world = $position->getWorld();
         $groundY = $world->getSpawnLocation()->getFloorY() - 1;
-        $portal = $this->portals->portalAt($world->getFolderName(), $player->getPosition()->x, $player->getPosition()->y, $player->getPosition()->z, $groundY);
+        $portal = $this->portals->portalAt($world->getFolderName(), $position->x, $position->y, $position->z, $groundY);
         if ($portal === null) {
             return;
         }
@@ -315,7 +327,10 @@ class Main extends PluginBase implements Listener {
             $player->sendMessage(TF::RED . "El HUB no está disponible ahora.");
             return;
         }
-        $player->teleport($world->getSpawnLocation());
+        if (!$player->teleport($world->getSpawnLocation())) {
+            $player->sendMessage(TF::YELLOW . "No pudiste viajar en este momento.");
+            return;
+        }
         $this->applyMode($player);
         if ($announce) {
             $player->sendMessage(TF::YELLOW . "Estás en el HUB. Desde acá elegís a qué provincia viajar.");
@@ -336,11 +351,21 @@ class Main extends PluginBase implements Listener {
             $player->sendMessage(TF::YELLOW . $nombre . " todavía se está construyendo. ¡Pronto vas a poder visitarla!");
             return;
         }
-        $player->teleport($world->getSpawnLocation());
+        if (!$player->teleport($world->getSpawnLocation())) {
+            $player->sendMessage(TF::YELLOW . "No pudiste viajar en este momento.");
+            return;
+        }
         $this->applyMode($player);
         $this->portals->mark($player, microtime(true));
         $player->sendMessage($color . "Llegaste a " . $nombre . ". " . TF::WHITE . $desc);
 
+        $this->recordProvinceVisit($player, $province);
+    }
+
+    private function recordProvinceVisit(Player $player, string $province): void {
+        if (!isset(self::PROVINCES[$province])) {
+            return;
+        }
         $db = $this->db;
         if ($db !== null) {
             $id = PlayerId::of($player);
@@ -376,11 +401,18 @@ class Main extends PluginBase implements Listener {
         $vz = (int) ($lm["visit"][1] ?? $lm["z"]);
         $world->loadChunk($vx >> 4, $vz >> 4);
         $y = $world->getSpawnLocation()->getFloorY();
-        $player->teleport(new Position($vx + 0.5, $y, $vz + 0.5, $world));
+        $fromWorld = $player->getWorld();
+        if (!$player->teleport(new Position($vx + 0.5, $y, $vz + 0.5, $world))) {
+            $player->sendMessage(TF::YELLOW . "No pudiste viajar en este momento.");
+            return;
+        }
         $this->applyMode($player);
         $this->portals?->mark($player, microtime(true));
         $player->sendMessage(TF::AQUA . "Llegaste a " . $lm["name"] . ".");
 
+        if ($world !== $fromWorld) {
+            $this->recordProvinceVisit($player, $worldName);
+        }
         if ($this->engine !== null) {
             $this->tell($player, $this->engine->onPosition(PlayerId::of($player), $worldName, (float) $vx, (float) $vz));
         }
@@ -486,6 +518,20 @@ class Main extends PluginBase implements Listener {
         foreach (self::PROVINCES as $key => [$nombre]) {
             $lines[] = in_array($key, $stamps, true) ? TF::GREEN . "[sello] " . $nombre : TF::GRAY . "[vacío] " . $nombre;
         }
+        if ($this->engine !== null) {
+            $rewards = $this->engine->passportRewards($id);
+            $lines[] = TF::AQUA . "Experiencia turística: " . $rewards["experience"];
+            foreach ($rewards["titles"] as $title) {
+                $lines[] = TF::GOLD . "Título: " . $title;
+            }
+            foreach ($rewards["stamps"] as $stamp) {
+                $lines[] = TF::GREEN . "Sello turístico: " . match ($stamp) {
+                    "obelisco" => "Obelisco",
+                    "iguazu" => "Iguazú",
+                    default => $stamp,
+                };
+            }
+        }
         $lines[] = TF::GOLD . "Monedas: " . ($this->db?->coins($id) ?? 0);
         return $lines;
     }
@@ -571,7 +617,10 @@ class Main extends PluginBase implements Listener {
             $player->sendMessage(TF::RED . "El mundo libre no está disponible ahora.");
             return;
         }
-        $player->teleport($world->getSpawnLocation());
+        if (!$player->teleport($world->getSpawnLocation())) {
+            $player->sendMessage(TF::YELLOW . "No pudiste viajar en este momento.");
+            return;
+        }
         $this->applyMode($player);
         $this->portals?->mark($player, microtime(true));
         $player->sendMessage(TF::GREEN . "Mundo libre: acá podés construir lo que quieras. Con /hub volvés.");
@@ -704,7 +753,7 @@ class Main extends PluginBase implements Listener {
             }
             [$sx, $sz] = $layout[$name]["spawn"];
             $world->setSpawnLocation(new Vector3((int)$sx, $groundY + 1, (int)$sz));
-            $world->save(true);
+            $this->installWayfinding($name);
             $this->db?->setMeta("built:" . $name, (string) time());
             $log->info("Construcción de " . $name . " lista (" . $msg . "), suelo y=" . $groundY);
             $done(true, $msg);
@@ -720,6 +769,11 @@ class Main extends PluginBase implements Listener {
             array_merge(["hub", "buenos_aires"], ProvinceBlueprints::WORLDS),
             fn(string $w): bool => $this->db->getMeta("built:" . $w) === null
         ));
+        foreach (array_diff(array_merge(["hub", "buenos_aires"], ProvinceBlueprints::WORLDS), $queue) as $name) {
+            if ($this->db->getMeta("wayfinding:v1:" . $name) === null) {
+                $this->installWayfinding($name);
+            }
+        }
         if ($queue === []) {
             return;
         }
@@ -739,6 +793,17 @@ class Main extends PluginBase implements Listener {
             });
         };
         $next();
+    }
+
+    private function installWayfinding(string $name): void {
+        $world = $this->getServer()->getWorldManager()->getWorldByName($name);
+        if ($world === null || !isset($this->layout[$name])) {
+            return;
+        }
+        $signs = Wayfinding::install($world, $this->layout[$name]);
+        $world->save(true);
+        $this->db?->setMeta("wayfinding:v1:" . $name, (string) time());
+        $this->getLogger()->info("Señalización de " . $name . ": " . $signs . " carteles.");
     }
 
     private function cmdProbe(CommandSender $sender, array $args): bool {

@@ -150,6 +150,45 @@ $eng->onPosition($W, $d1["world"], $d1["x"], $d1["z"], "2026-12-06");
 check("el mismo día no paga dos veces", $db->coins($W) === $c);
 check("fecha de Buenos Aires con formato válido", preg_match('/^\d{4}-\d{2}-\d{2}$/', Engine::today()) === 1);
 
+// Recorrer todo el catálogo publicado con un jugador nuevo.
+$R = "500";
+$db->touchPlayer($R, "Explorador");
+$eng->onJoin($R);
+for ($pass = 0; $pass < 10; $pass++) {
+    foreach ($eng->active($R) as $quest) {
+        $step = $eng->currentStep($R, $quest["id"]);
+        if ($step === null) {
+            continue;
+        }
+        switch ($step["type"]) {
+            case "arrive_in_world":
+                $db->addStamp($R, $step["world"]);
+                $eng->onArrive($R, $step["world"]);
+                break;
+            case "reach_location":
+            case "find_secret":
+                $eng->onPosition($R, $step["world"], $step["x"], $step["z"], null, max(1, $step["min_height"] ?? 0));
+                break;
+            case "walk_distance":
+                for ($meters = 0; $meters < $step["distance"]; $meters += 0.5) {
+                    $eng->onWalk($R, $step["world"], 0.5);
+                }
+                break;
+            case "claim":
+                $eng->onJoin($R);
+                break;
+        }
+    }
+}
+foreach ($cat->quests() as $id => $quest) {
+    check("recorrido completo del catálogo: " . $id, $db->questDone($R, $id));
+}
+
+$rewards = $eng->passportRewards($R);
+check("experiencia turística de las misiones: 255", $rewards["experience"] === 255);
+check("títulos del catálogo reflejados en pasaporte", $rewards["titles"] === ["Explorador Porteño", "Mateador"]);
+check("sellos turísticos reflejados en pasaporte", $rewards["stamps"] === ["obelisco", "iguazu"]);
+
 $db->close();
 foreach ([$f, "$f-wal", "$f-shm"] as $x) { @unlink($x); }
 echo $fails === 0 ? "QUEST OK\n" : "QUEST FALLÓ ($fails)\n";

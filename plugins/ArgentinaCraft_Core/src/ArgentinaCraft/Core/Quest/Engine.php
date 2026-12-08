@@ -136,6 +136,27 @@ final class Engine {
 
     // ------------------------------------------------------------ misión del día
 
+    /** El progreso completado es la fuente de verdad, también para partidas anteriores. */
+    public function passportRewards(string $xuid): array {
+        $xp = 0;
+        $titles = [];
+        $stamps = [];
+        foreach ($this->catalog->quests() as $id => $quest) {
+            if (!$this->db->questDone($xuid, $id)) {
+                continue;
+            }
+            $reward = $quest["rewards"] ?? [];
+            $xp += max(0, (int) ($reward["experience"] ?? 0));
+            if (!empty($reward["title"])) {
+                $titles[$this->clean((string) $reward["title"])] = true;
+            }
+            if (!empty($reward["stamp"])) {
+                $stamps[(string) $reward["stamp"]] = true;
+            }
+        }
+        return ["experience" => $xp, "titles" => array_keys($titles), "stamps" => array_keys($stamps)];
+    }
+
     /** Lugar de hoy, elegido de forma determinista por fecha (hora de Buenos Aires). @return array<string,mixed>|null */
     public function daily(?string $date = null): ?array {
         $lms = $this->catalog->landmarks();

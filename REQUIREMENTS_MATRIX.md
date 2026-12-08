@@ -78,3 +78,11 @@ Economía: ya no se pagan monedas por teletransportarse; las pagan misiones y lo
 - `scripts/provision.sh` (VPS x86_64, idempotente, DRY_RUN) agregado; solo probado en modo simulación. CI en GitHub: verde en f35f6f7.
 - Primer despliegue real (Vultr São Paulo, 2026-12-06): `provision.sh` falló al construir el plugin (php no estaba en PATH y el tar de PHP se extraía en runtime/bin/bin). Corregido en build-plugin.sh y provision.sh; falta repetir el despliegue.
 - AC-15 (conexión del cliente de Noah): abierto. Agregados scripts/diag.sh y scripts/diag_rak.py (solo lectura; sniffer probado con paquetes sintéticos en local, aún no usado en el VPS).
+
+## Actualización 2026-12-08 — Piloto y recorrido turístico
+
+- El informe del piloto confirma ingreso desde el celular por datos móviles y viaje a Mendoza, con autenticación Xbox y whitelist habilitadas. La configuración de transporte del VPS se administró aparte.
+- Los mapas reciben señalización y tramos marcados hacia las paradas. La actualización agrega carteles sobre suelo firme y marca terreno libre. Conserva construcciones y progreso. El quiosco de información abre una guía breve.
+- Las 15 misiones del catálogo se completaron en la suite de lógica. Las recompensas de experiencia turística, títulos y sellos especiales aparecen en el pasaporte y se calculan también para misiones ya completadas.
+- El movimiento horizontal suma distancia fraccionaria. Los cambios de altura disparan la evaluación de objetivos de cima. El sello y el progreso de llegada requieren un teletransporte exitoso.
+- Pendientes de validación en el VPS con esta versión: recorrido de las cuatro provincias con cliente Bedrock, interfaces, misiones y restauración completa. Los diálogos de NPC como entidades siguen en el roadmap.
