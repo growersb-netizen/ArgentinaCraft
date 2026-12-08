@@ -141,3 +141,9 @@ Economía: ya no se pagan monedas por teletransportarse; las pagan misiones y lo
 - Buenos Aires: cornisas, balcón, pilastras, molduras e iluminación interior en la Casa Rosada. Nervaduras de color y aleros en Caminito. Barandas y luminarias laterales en La Bombonera.
 - Córdoba: cubierta inclinada de ladrillo, pórtico y acabados interiores en el archivo jesuítico. Postes, barandas y faroles en el muelle. Mendoza: fachada de la bodega en capas, vigas, faroles colgantes, postes de viñedo y luz en el acceso al refugio. Misiones: estratos de piedra y musgo detrás de las caídas, vegetación de borde y luz en la pasarela.
 - La mejora se aplica por lotes una vez por provincia. Dos arranques sobre una copia existente verificaron muestras de los acabados y comprobaron que entradas, exposiciones, cascadas y blancos de penales seguían intactos. Pasaron 153 comprobaciones de lógica. La valoración visual en Minecraft Bedrock sigue pendiente.
+
+## Caminito y La Boca
+
+- Caminito y La Bombonera tienen señalización separada desde la Plaza de Mayo. El viaje a Caminito empieza bajo su arco, al principio de la calle. El objetivo de la misión sigue dentro del paseo.
+- Caminito incorpora un empedrado continuo, interiores en ambas hileras de conventillos, faroles en las entradas y una plaza con galería y paseo junto al agua. Se conservaron la exposición existente y el acceso al estadio.
+- En dos arranques aislados se verificaron cuatro carteles, la calle despejada en ocho puntos, un interior amueblado, la plaza, el agua, la exposición y el blanco central de penales. El recorrido desde el celular y la versión instalada en el VPS siguen pendientes de comprobar.

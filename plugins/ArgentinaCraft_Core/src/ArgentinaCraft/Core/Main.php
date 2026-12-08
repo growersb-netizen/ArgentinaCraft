@@ -38,6 +38,7 @@ use ArgentinaCraft\Core\Build\Workshop;
 use ArgentinaCraft\Core\Build\Reserve;
 use ArgentinaCraft\Core\Build\Interiors;
 use ArgentinaCraft\Core\Build\ArchitecturalDetail;
+use ArgentinaCraft\Core\Build\Caminito;
 use ArgentinaCraft\Core\Build\Circuit;
 use ArgentinaCraft\Core\Build\PenaltyPitch;
 use pocketmine\entity\projectile\Snowball;
@@ -79,6 +80,7 @@ class Main extends PluginBase implements Listener {
     private array $activeCircuits = [];
     private bool $penaltyBuilding = false;
     private ?string $detailBuilding = null;
+    private bool $caminitoBuilding = false;
     /** @var array<int,array{shots:int,score:int,projectile:?Snowball,token:string}> */
     private array $penaltyRounds = [];
     private ?PortalManager $portals = null;
@@ -138,6 +140,7 @@ class Main extends PluginBase implements Listener {
             $this->refreshCircuits();
             $this->refreshPenaltyPitch();
             $this->refreshArchitecturalDetail();
+            $this->refreshCaminito();
         }), 20);
         $this->getScheduler()->scheduleRepeatingTask(new \pocketmine\scheduler\ClosureTask(function (): void {
             $this->refreshGuides();
@@ -147,6 +150,7 @@ class Main extends PluginBase implements Listener {
             $this->refreshCircuits();
             $this->refreshPenaltyPitch();
             $this->refreshArchitecturalDetail();
+            $this->refreshCaminito();
         }), 40);
         $this->getLogger()->info("ArgentinaCraft Core listo. Portales: " . ($this->portals?->count() ?? 0) . ", provincias: " . count(self::PROVINCES));
     }
@@ -1117,6 +1121,37 @@ class Main extends PluginBase implements Listener {
         }
     }
 
+    private function refreshCaminito(): void {
+        if ($this->db === null || $this->caminitoBuilding || $this->db->getMeta("caminito:v1") !== null
+            || $this->db->getMeta("architectural-detail:v1:buenos_aires") !== "ready") {
+            return;
+        }
+        $world = $this->getServer()->getWorldManager()->getWorldByName("buenos_aires");
+        if ($world === null) {
+            return;
+        }
+        $this->caminitoBuilding = true;
+        BuildRunner::start($this, $world, Caminito::BOUNDS, Caminito::ops(...),
+            function (bool $ok, string $reason) use ($world): void {
+                $this->caminitoBuilding = false;
+                if (!$ok) {
+                    $this->getLogger()->error("Caminito: " . $reason);
+                    return;
+                }
+                $y = $world->getSpawnLocation()->getFloorY();
+                $signs = 0;
+                foreach ([[-21, 2, "Caminito", "Al oeste"], [21, 2, "La Bombonera", "Al este"],
+                    [-72, 8, "Caminito", "Seguí la calle"], [-83, 76, "Paseo del río", "La Boca"]] as [$x, $z, $title, $detail]) {
+                    if (Wayfinding::placeSign($world, $x, $y, $z, $title, $detail)) {
+                        $signs++;
+                    }
+                }
+                $world->save(true);
+                $this->db?->setMeta("caminito:v1", (string) $signs);
+                $this->getLogger()->info("Caminito listo: " . $signs . "/4 carteles");
+            }, 1200);
+    }
+
     private function isAtExhibit(Position $position, array $exhibit): bool {
         $ground = $position->getWorld()->getSpawnLocation()->getFloorY() - 1;
         return $position->getFloorX() === $exhibit["x"] && $position->getFloorZ() === $exhibit["z"]
@@ -1277,6 +1312,9 @@ class Main extends PluginBase implements Listener {
         }
         $vx = (int) ($lm["visit"][0] ?? $lm["x"]);
         $vz = (int) ($lm["visit"][1] ?? $lm["z"]);
+        if ($key === "caminito" && $this->db?->getMeta("caminito:v1") === null) {
+            [$vx, $vz] = [(int) $lm["x"], (int) $lm["z"]];
+        }
         $world->loadChunk($vx >> 4, $vz >> 4);
         $y = $world->getSpawnLocation()->getFloorY();
         $fromWorld = $player->getWorld();

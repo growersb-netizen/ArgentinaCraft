@@ -132,13 +132,17 @@
         "name": "Caminito",
         "x": -70,
         "z": 40,
-        "guide_note": "Este paseo de La Boca es conocido por sus casas de chapa pintadas de colores. Buscá cómo cambia el color de una fachada a la siguiente."
+        "guide_note": "Entrás por el arco de Caminito. Seguí el empedrado entre los conventillos de colores hasta la plaza y el paseo junto al agua.",
+        "visit": [
+          -70,
+          8
+        ]
       },
       "la_bombonera": {
         "name": "La Bombonera",
         "x": 85,
         "z": 55,
-        "guide_note": "El estadio de Boca Juniors se reconoce por sus tribunas empinadas. Rodealo para comparar sus lados."
+        "guide_note": "El estadio está del otro lado de la Plaza de Mayo. Entrá por el túnel norte para llegar a la cancha."
       }
     },
     "secrets": {
