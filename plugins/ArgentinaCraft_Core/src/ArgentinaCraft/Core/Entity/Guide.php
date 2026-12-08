@@ -9,10 +9,16 @@ use pocketmine\entity\Location;
 use pocketmine\entity\NeverSavedWithChunkEntity;
 use pocketmine\entity\Skin;
 use pocketmine\event\entity\EntityDamageEvent;
+use pocketmine\event\entity\EntityDamageByEntityEvent;
+use pocketmine\network\mcpe\protocol\types\entity\EntityMetadataCollection;
+use pocketmine\network\mcpe\protocol\types\entity\EntityMetadataProperties;
 use pocketmine\math\Vector3;
 use pocketmine\player\Player;
 
 final class Guide extends Human implements NeverSavedWithChunkEntity {
+
+    /** @var array<int, float> */
+    private array $lastTalk = [];
 
     public function __construct(
         Location $location,
@@ -30,15 +36,37 @@ final class Guide extends Human implements NeverSavedWithChunkEntity {
 
     public function attack(EntityDamageEvent $source): void {
         $source->cancel();
-    }
-
-    public function canBeCollidedWith(): bool {
-        return false;
+        if ($source instanceof EntityDamageByEntityEvent && $source->getDamager() instanceof Player) {
+            $this->talk($source->getDamager());
+        }
     }
 
     public function onInteract(Player $player, Vector3 $clickPos): bool {
+        return $this->talk($player);
+    }
+
+    protected function syncNetworkData(EntityMetadataCollection $properties): void {
+        parent::syncNetworkData($properties);
+        $properties->setString(EntityMetadataProperties::INTERACTIVE_TAG, "Hablar");
+    }
+
+    public function talk(Player $player): bool {
+        if ($this->isClosed() || $player->getWorld() !== $this->getWorld()
+            || $player->getPosition()->distanceSquared($this->getPosition()) > 36) {
+            return false;
+        }
+        $now = microtime(true);
+        $id = $player->getId();
+        if ($now - ($this->lastTalk[$id] ?? 0) < 1.0) {
+            return true;
+        }
+        $this->lastTalk[$id] = $now;
         ($this->dialogue)($player);
         return true;
+    }
+
+    public function forget(Player $player): void {
+        unset($this->lastTalk[$player->getId()]);
     }
 
     /** Textura RGBA original de 64 × 64 con chaqueta del color de cada provincia. */

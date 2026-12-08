@@ -33,6 +33,8 @@ use pocketmine\world\Position;
 use ArgentinaCraft\Core\Build\BuildRunner;
 use ArgentinaCraft\Core\Build\HubBlueprint;
 use ArgentinaCraft\Core\Build\Wayfinding;
+use ArgentinaCraft\Core\Build\VisitorStation;
+use pocketmine\block\tile\Sign;
 use ArgentinaCraft\Core\Entity\Guide;
 use ArgentinaCraft\Core\Entity\Wildlife;
 use ArgentinaCraft\Core\Build\Habitat;
@@ -228,6 +230,9 @@ class Main extends PluginBase implements Listener {
 
     public function onPlayerQuit(PlayerQuitEvent $event): void {
         $this->portals?->forget($event->getPlayer());
+        foreach ($this->guides as $guide) {
+            $guide->forget($event->getPlayer());
+        }
         $event->setQuitMessage(TF::GRAY . $event->getPlayer()->getName() . " se fue de ArgentinaCraft.");
     }
 
@@ -294,10 +299,24 @@ class Main extends PluginBase implements Listener {
 
     public function onInteract(PlayerInteractEvent $e): void {
         $player = $e->getPlayer();
-        if ($player->getWorld()->getFolderName() !== "hub") {
+        $world = $player->getWorld();
+        $name = $world->getFolderName();
+        $p = $e->getBlock()->getPosition();
+        $tile = $world->getTile($p);
+        foreach ($this->layout[$name]["npcs"] ?? [] as $npc) {
+            [$x, $z] = VisitorStation::plaque($npc);
+            if ($p->getFloorX() === $x && $p->getFloorZ() === $z
+                && $p->getFloorY() === $world->getSpawnLocation()->getFloorY()
+                && $tile instanceof Sign
+                && $tile->getText()->getLines() === Wayfinding::signLines(explode(",", $npc["name"], 2)[0], "Tocá: hablar")) {
+                $e->cancel();
+                $this->talkToGuide($player);
+                return;
+            }
+        }
+        if ($name !== "hub") {
             return;
         }
-        $p = $e->getBlock()->getPosition();
         foreach (($this->layout["hub"]["kiosks"] ?? []) as $k) {
             if (abs($p->getFloorX() - (int) $k["x"]) <= 4 && abs($p->getFloorZ() - (int) $k["z"]) <= 4) {
                 $e->cancel();
@@ -322,6 +341,12 @@ class Main extends PluginBase implements Listener {
                 if (isset($this->guides[$id]) && !$this->guides[$id]->isClosed()) {
                     continue;
                 }
+                if ($this->db->getMeta("station:v1:" . $id) === null) {
+                    $built = VisitorStation::install($world, $npc);
+                    $world->save(true);
+                    $this->db->setMeta("station:v1:" . $id, $built ? "built" : "occupied");
+                    $this->getLogger()->info("Puesto turístico " . $id . ": " . ($built ? "listo" : "sitio ocupado"));
+                }
                 $x = $npc["x"];
                 $z = $npc["z"];
                 $y = $world->getSpawnLocation()->getFloorY();
@@ -343,11 +368,13 @@ class Main extends PluginBase implements Listener {
                                 $this->celebrateDiscovery($player);
                             }
                         }
-                        $player->sendForm(new SimpleForm($npc["name"], $npc["greeting"], ["Dame una pista", "Mis misiones", "Cerrar"],
+                        $player->sendForm(new SimpleForm($npc["name"], $npc["greeting"], ["Qué visitar", "Dame una pista", "Mis misiones", "Cerrar"],
                             function (Player $p, int $index) use ($npc): void {
                                 if ($index === 0) {
-                                    $this->infoForm($p, $npc["name"], [$npc["tip"]]);
+                                    $this->openLocalGuide($p);
                                 } elseif ($index === 1) {
+                                    $this->infoForm($p, $npc["name"], [$npc["tip"]]);
+                                } elseif ($index === 2) {
                                     $this->infoForm($p, "Tus misiones", $this->questLines($p));
                                 }
                             }));
@@ -357,6 +384,47 @@ class Main extends PluginBase implements Listener {
                 $this->getLogger()->info("Guía disponible: " . $id);
             }
         }
+    }
+
+    private function talkToGuide(Player $player): void {
+        $name = $player->getWorld()->getFolderName();
+        foreach ($this->layout[$name]["npcs"] ?? [] as $npc) {
+            if (($this->guides[$npc["id"]] ?? null)?->talk($player)) {
+                return;
+            }
+        }
+        $player->sendMessage(TF::YELLOW . "Acercate al guía, cerca de la plaza de llegada.");
+    }
+
+    private function openLocalGuide(Player $player): void {
+        $name = $player->getWorld()->getFolderName();
+        if ($name === "hub") {
+            $this->openProvinces($player);
+            return;
+        }
+        $local = $this->layout[$name] ?? [];
+        $stops = $local["landmarks"] ?? [];
+        if ($stops === []) {
+            return;
+        }
+        $keys = array_keys($stops);
+        $buttons = array_map(static fn(array $place): string => $place["name"], array_values($stops));
+        $player->sendForm(new SimpleForm("Qué visitar", "Elegí una parada para conocer su historia o encontrarla en el mapa.", $buttons,
+            function (Player $visitor, int $index) use ($keys, $stops, $name): void {
+                if ($visitor->getWorld()->getFolderName() !== $name) {
+                    return;
+                }
+                $key = $keys[$index];
+                $place = $stops[$key];
+                [$x, $z] = $place["visit"] ?? [$place["x"], $place["z"]];
+                $text = ($place["guide_note"] ?? "") . "\n\nPunto de llegada: X $x, Z $z";
+                $visitor->sendForm(new SimpleForm($place["name"], $text, ["Ir al lugar", "Cerrar"],
+                    function (Player $p, int $action) use ($key, $name): void {
+                        if ($action === 0 && $p->getWorld()->getFolderName() === $name) {
+                            $this->teleportToLandmark($p, $key);
+                        }
+                    }));
+            }));
     }
 
     private function refreshWildlife(bool $loadHabitats = false): void {
@@ -377,9 +445,13 @@ class Main extends PluginBase implements Listener {
                     $hz = $habitat["z"];
                     Wayfinding::markRoute($world, $spawnX, $spawnZ, $hx, $hz, $y);
                     Habitat::decorate($world, $hx, $y, $hz, $habitat["terrain"]);
-                    Wayfinding::placeSign($world, $hx, $y, $hz - 3, $habitat["name"], "Tocá un animal");
                     $world->save(true);
                     $this->db->setMeta("habitat:v1:" . $id, "1");
+                }
+                if ($this->db->getMeta("habitat-sign:v2:" . $id) === null) {
+                    Wayfinding::placeSign($world, $habitat["x"], $y, $habitat["z"] - 3, $habitat["name"], "Tocá un animal");
+                    $world->save(true);
+                    $this->db->setMeta("habitat-sign:v2:" . $id, "1");
                 }
                 foreach (Habitat::ANIMAL_OFFSETS as $index => [$dx, $dz]) {
                     $key = $id . ":" . $index;
@@ -602,6 +674,9 @@ class Main extends PluginBase implements Listener {
                 return true;
             case "misiones":
                 $this->say($sender, $this->questLines($sender));
+                return true;
+            case "guia":
+                $this->talkToGuide($sender);
                 return true;
             case "menu":
                 $this->openMenu($sender);
@@ -927,7 +1002,7 @@ class Main extends PluginBase implements Listener {
             fn(string $w): bool => $this->db->getMeta("built:" . $w) === null
         ));
         foreach (array_diff(array_merge(["hub", "buenos_aires"], ProvinceBlueprints::WORLDS), $queue) as $name) {
-            if ($this->db->getMeta("wayfinding:v1:" . $name) === null) {
+            if ($this->db->getMeta("wayfinding:v2:" . $name) === null) {
                 $this->installWayfinding($name);
             }
         }
@@ -959,7 +1034,7 @@ class Main extends PluginBase implements Listener {
         }
         $signs = Wayfinding::install($world, $this->layout[$name]);
         $world->save(true);
-        $this->db?->setMeta("wayfinding:v1:" . $name, (string) time());
+        $this->db?->setMeta("wayfinding:v2:" . $name, (string) time());
         $this->getLogger()->info("Señalización de " . $name . ": " . $signs . " carteles.");
     }
 

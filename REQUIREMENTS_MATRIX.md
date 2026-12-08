@@ -98,3 +98,9 @@ Economía: ya no se pagan monedas por teletransportarse; las pagan misiones y lo
 - Las cuatro provincias tienen cinco hábitats con carteles, vegetación y senderos. Hay quince entidades pasivas repartidas entre gallinas, ovejas, conejos, llamas y loros. Se instancian en el servidor y caminan en su entorno cuando tienen jugadores cerca.
 - Al tocar un animal se abre una ficha. La primera observación en cada hábitat completa una misión, gana 15 monedas y queda registrada en **Bitácora de fauna** desde `/menu`. Hay 26 misiones en el catálogo.
 - Dos arranques aislados sobre una copia de mundos existentes verificaron quince entidades sin duplicados, cinco carteles físicos y ausencia de regeneración del mapa. Pasaron 118 comprobaciones de lógica. Quedan por verificar la apariencia, el movimiento con jugadores y la interacción táctil desde un cliente Bedrock real. La fauna usa comportamiento de exploración acotado, sin reproducción ni domesticación.
+
+## Revisión del recorrido desde el celular
+
+- Se agregó la acción «Hablar» al personaje y dos accesos auxiliares al mismo diálogo: el cartel del puesto y `/guia` a corta distancia. El diálogo incluye las misiones activas, una pista y doce fichas turísticas con historia, coordenadas y viaje opcional.
+- Los letreros del mapa dividen los nombres largos en líneas cortas y resaltan el texto. La actualización reescribe solo carteles reconocidos del proyecto.
+- Cinco puestos turísticos con iluminación, techo y paleta propia, instalados sobre espacio libre. Dos arranques aislados sobre mundos existentes confirmaron cinco guías y cinco carteles de puesto sin regeneración. Las 118 comprobaciones de lógica pasan. Queda pendiente verificar la interacción táctil y la legibilidad de cada cartel en el celular después de instalar esta versión.

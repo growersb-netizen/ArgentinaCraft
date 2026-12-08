@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace ArgentinaCraft\Core\Build;
 
 use pocketmine\block\VanillaBlocks;
+use pocketmine\color\Color;
 use pocketmine\block\tile\Sign;
 use pocketmine\block\utils\SignText;
 use pocketmine\world\World;
@@ -69,10 +70,15 @@ final class Wayfinding {
             return false;
         }
         $position = new \pocketmine\math\Vector3($x, $y, $z);
-        $lines = [$title, $detail, "", ""];
+        $lines = self::signLines($title, $detail);
+        $legacy = [$title, $detail, "", ""];
         $tile = $world->getTile($position);
         if ($tile instanceof Sign) {
-            return $tile->getText()->getLines() === $lines;
+            if (!in_array($tile->getText()->getLines(), [$lines, $legacy], true)) {
+                return false;
+            }
+            self::writeText($tile, $lines);
+            return true;
         }
         if ($world->getBlockAt($x, $y, $z)->getTypeId() !== VanillaBlocks::AIR()->getTypeId()
             || !$world->getBlockAt($x, $y - 1, $z)->isSolid()) {
@@ -83,10 +89,31 @@ final class Wayfinding {
         if (!$tile instanceof Sign) {
             return false;
         }
-        $text = new SignText($lines);
+        self::writeText($tile, $lines);
+        return true;
+    }
+
+    /** @return list<string> */
+    public static function signLines(string $title, string $detail): array {
+        $lines = [];
+        foreach ([$title, $detail] as $text) {
+            $line = "";
+            foreach (explode(" ", $text) as $word) {
+                if ($line !== "" && mb_strlen($line . " " . $word) > 13) {
+                    $lines[] = $line;
+                    $line = "";
+                }
+                $line = $line === "" ? $word : $line . " " . $word;
+            }
+            $lines[] = $line;
+        }
+        return array_pad(array_slice($lines, 0, 4), 4, "");
+    }
+
+    private static function writeText(Sign $tile, array $lines): void {
+        $text = new SignText($lines, new Color(20, 24, 30), true);
         $tile->setText($text);
         $tile->setBackText($text);
         $tile->setWaxed(true);
-        return true;
     }
 }

@@ -52,6 +52,10 @@ commands:
     description: "Ir al mundo libre (construir)"
     usage: "/libre"
     permission: argentinacraft.free
+  guia:
+    description: "Hablar con el guía cercano"
+    usage: "/guia"
+    permission: argentinacraft.menu
   acinfo:
     description: "Información del servidor ArgentinaCraft"
     usage: "/acinfo"

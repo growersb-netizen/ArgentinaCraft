@@ -105,7 +105,8 @@
         "visit": [
           0,
           8
-        ]
+        ],
+        "guide_note": "Esta plaza fue escenario de la Revolución de Mayo de 1810. Desde acá podés mirar hacia la Casa Rosada."
       },
       "casa_rosada": {
         "name": "Casa Rosada",
@@ -114,7 +115,8 @@
         "visit": [
           0,
           -14
-        ]
+        ],
+        "guide_note": "Es la sede del Poder Ejecutivo Nacional. Buscá la fachada rosada frente a la Plaza de Mayo."
       },
       "obelisco": {
         "name": "Obelisco",
@@ -123,17 +125,20 @@
         "visit": [
           0,
           90
-        ]
+        ],
+        "guide_note": "Se inauguró en 1936. Buscá la punta iluminada y recorré la avenida para verlo desde lejos."
       },
       "caminito": {
         "name": "Caminito",
         "x": -70,
-        "z": 40
+        "z": 40,
+        "guide_note": "Este paseo de La Boca es conocido por sus casas de chapa pintadas de colores. Buscá cómo cambia el color de una fachada a la siguiente."
       },
       "la_bombonera": {
         "name": "La Bombonera",
         "x": 85,
-        "z": 55
+        "z": 55,
+        "guide_note": "El estadio de Boca Juniors se reconoce por sus tribunas empinadas. Rodealo para comparar sus lados."
       }
     },
     "secrets": {
@@ -193,7 +198,8 @@
         "visit": [
           -20,
           -45
-        ]
+        ],
+        "guide_note": "Las Sierras de Córdoba recorren el oeste provincial. En el mapa, seguí las terrazas hasta el farol de la cima."
       },
       "lago_san_roque": {
         "name": "Lago San Roque",
@@ -202,7 +208,8 @@
         "visit": [
           60,
           36
-        ]
+        ],
+        "guide_note": "El lago es un embalse. Mirá el contraste entre la orilla y el agua antes de seguir por el sendero."
       },
       "manzana_jesuitica": {
         "name": "Manzana Jesuítica",
@@ -211,7 +218,8 @@
         "visit": [
           0,
           -20
-        ]
+        ],
+        "guide_note": "El conjunto histórico incluye edificios vinculados a la Universidad de Córdoba. Buscá el arco de entrada y las ventanas de la fachada."
       }
     },
     "npcs": [
@@ -265,7 +273,8 @@
         "visit": [
           68,
           0
-        ]
+        ],
+        "guide_note": "Las hileras dejan pasar luz y permiten recorrer el viñedo. Caminá entre dos filas para ver cómo está armado."
       },
       "cima_de_los_andes": {
         "name": "Los Andes",
@@ -274,7 +283,8 @@
         "visit": [
           -18,
           -45
-        ]
+        ],
+        "guide_note": "En esta cordillera está el Aconcagua, la montaña más alta de América. Buscá la nieve y el farol para orientarte en la subida."
       },
       "bodega": {
         "name": "Bodega",
@@ -283,7 +293,8 @@
         "visit": [
           -3,
           -18
-        ]
+        ],
+        "guide_note": "En una bodega se procesan y almacenan productos de la vid. En el mapa, la entrada está del lado del sendero."
       }
     },
     "npcs": [
@@ -328,7 +339,8 @@
         "visit": [
           0,
           88
-        ]
+        ],
+        "guide_note": "Las cataratas están sobre el río Iguazú, en la frontera entre Argentina y Brasil. Mirá las caídas de agua desde el mirador antes de acercarte a la orilla."
       }
     },
     "npcs": [
