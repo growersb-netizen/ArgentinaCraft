@@ -140,9 +140,9 @@
       },
       "la_bombonera": {
         "name": "La Bombonera",
-        "x": 85,
-        "z": 55,
-        "guide_note": "El estadio está del otro lado de la Plaza de Mayo. Entrá por el túnel norte para llegar a la cancha."
+        "x": 114,
+        "z": -110,
+        "guide_note": "Entrá por Brandsen, seguí los carteles hacia los vestuarios y bajá a la cancha por el túnel señalizado. Los palcos tienen acceso por el lado este."
       },
       "corrientes": {
         "name": "Calle Corrientes",

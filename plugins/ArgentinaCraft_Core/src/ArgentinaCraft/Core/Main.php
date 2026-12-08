@@ -41,6 +41,7 @@ use ArgentinaCraft\Core\Build\Interiors;
 use ArgentinaCraft\Core\Build\ArchitecturalDetail;
 use ArgentinaCraft\Core\Build\Caminito;
 use ArgentinaCraft\Core\Build\Corrientes;
+use ArgentinaCraft\Core\Build\Bombonera;
 use ArgentinaCraft\Core\Build\AdventureSites;
 use ArgentinaCraft\Core\Entity\AttractionActor;
 use ArgentinaCraft\Core\Build\NightLighting;
@@ -84,6 +85,8 @@ class Main extends PluginBase implements Listener {
     private ?string $circuitBuilding = null;
     /** @var array<int,array{world:string,next:int,started:int}> */
     private array $activeCircuits = [];
+    private bool $stadiumBuilding = false;
+    private ?StadiumGame $stadium = null;
     private bool $penaltyBuilding = false;
     private ?string $detailBuilding = null;
     private bool $caminitoBuilding = false;
@@ -141,6 +144,7 @@ class Main extends PluginBase implements Listener {
             return;
         }
 
+        $this->stadium = new StadiumGame($this, $this->db);
         $this->loadQuests();
         $this->loadShop();
         $this->models = $this->readJson("content/construction/models.json")["models"] ?? [];
@@ -161,6 +165,7 @@ class Main extends PluginBase implements Listener {
             $this->refreshCorrientes();
             $this->refreshNightLighting();
             $this->refreshAdventureSites();
+            $this->refreshStadium();
         }), 20);
         $this->getScheduler()->scheduleRepeatingTask(new \pocketmine\scheduler\ClosureTask(function (): void {
             $this->refreshGuides();
@@ -174,6 +179,7 @@ class Main extends PluginBase implements Listener {
             $this->refreshCorrientes();
             $this->refreshNightLighting();
             $this->refreshAdventureSites();
+            $this->refreshStadium();
         }), 40);
         $this->getLogger()->info("ArgentinaCraft Core listo. Portales: " . ($this->portals?->count() ?? 0) . ", provincias: " . count(self::PROVINCES));
     }
@@ -281,6 +287,7 @@ class Main extends PluginBase implements Listener {
         }
         foreach ($this->getServer()->getOnlinePlayers() as $player) {
             $this->endPenaltyRound($player);
+            $this->stadium?->clear($player);
         }
         foreach (array_merge($this->guides, $this->wildlife, $this->pedestrians, $this->residents) as $entity) {
             if (!$entity->isClosed()) {
@@ -322,6 +329,7 @@ class Main extends PluginBase implements Listener {
         $this->rides->finish($id, false);
         unset($this->workshopRequests[$id], $this->activeCircuits[$id]);
         $this->endPenaltyRound($event->getPlayer());
+        $this->stadium?->clear($event->getPlayer());
         $this->portals?->forget($event->getPlayer());
         foreach ($this->guides as $guide) {
             $guide->forget($event->getPlayer());
@@ -431,6 +439,12 @@ class Main extends PluginBase implements Listener {
     public function onInteract(PlayerInteractEvent $e): void {
         $player = $e->getPlayer();
         if ($e->getAction() === PlayerInteractEvent::RIGHT_CLICK_BLOCK) {
+            $ball = $e->getItem()->getNamedTag()->getString(Bombonera::FOOTBALL_TAG, "");
+            if ($ball !== "") {
+                $e->cancel();
+                $this->stadium?->shoot($player, $ball, $player->getDirectionVector());
+                return;
+            }
             $tag = $e->getItem()->getNamedTag()->getString(PenaltyPitch::BALL_TAG, "");
             if ($tag !== "") {
                 $e->cancel();
@@ -447,6 +461,16 @@ class Main extends PluginBase implements Listener {
             return;
         }
         $tile = $world->getTile($p);
+        if ($e->getAction() === PlayerInteractEvent::RIGHT_CLICK_BLOCK && $tile instanceof Sign
+            && $name === Bombonera::WORLD && $this->db?->getMeta("bombonera:v1") === "ready"
+            && $p->getFloorY() === $world->getSpawnLocation()->getFloorY()) {
+            $coordinates = [$p->getFloorX(), $p->getFloorZ()];
+            if ($coordinates === Bombonera::BALL_BOARD || $coordinates === Bombonera::BASKET_BOARD) {
+                $e->cancel();
+                $this->stadium?->giveBall($player, $coordinates === Bombonera::BALL_BOARD ? "football" : "basketball");
+                return;
+            }
+        }
         if ($name === PenaltyPitch::WORLD && $tile instanceof Sign && $this->db?->getMeta("penalty:v1") === "ready"
             && $p->getFloorX() === PenaltyPitch::BOARD[0] && $p->getFloorZ() === PenaltyPitch::BOARD[1]
             && $p->getFloorY() === $world->getSpawnLocation()->getFloorY()
@@ -916,6 +940,12 @@ class Main extends PluginBase implements Listener {
     }
 
     public function onPenaltyBallUse(PlayerItemUseEvent $event): void {
+        $ball = $event->getItem()->getNamedTag()->getString(Bombonera::FOOTBALL_TAG, "");
+        if ($ball !== "") {
+            $event->cancel();
+            $this->stadium?->shoot($event->getPlayer(), $ball, $event->getDirectionVector());
+            return;
+        }
         $tag = $event->getItem()->getNamedTag()->getString(PenaltyPitch::BALL_TAG, "");
         if ($tag === "") {
             return;
@@ -963,6 +993,9 @@ class Main extends PluginBase implements Listener {
 
     public function onPenaltyHit(ProjectileHitBlockEvent $event): void {
         $projectile = $event->getEntity();
+        if ($projectile instanceof Snowball && $this->stadium?->hit($projectile, $event->getBlockHit()->getPosition())) {
+            return;
+        }
         $player = $projectile->getOwningEntity();
         if (!$player instanceof Player || ($this->penaltyRounds[$player->getId()]["projectile"] ?? null) !== $projectile) {
             return;
@@ -1233,6 +1266,39 @@ class Main extends PluginBase implements Listener {
             $walker->spawnToAll();
             $this->getLogger()->debug("Peatón disponible: " . $key);
         }
+    }
+
+    private function refreshStadium(): void {
+        if ($this->db === null || $this->stadiumBuilding || $this->adventureBuilding !== null
+            || $this->db->getMeta("built:" . Bombonera::WORLD) === null
+            || $this->db->getMeta("bombonera:v1") === "ready") {
+            return;
+        }
+        $world = $this->getServer()->getWorldManager()->getWorldByName(Bombonera::WORLD);
+        if ($world === null) {
+            return;
+        }
+        $this->stadiumBuilding = true;
+        BuildRunner::start($this, $world, Bombonera::BOUNDS, Bombonera::ops(...),
+            function (bool $ok, string $reason) use ($world): void {
+                $this->stadiumBuilding = false;
+                if (!$ok) {
+                    $this->getLogger()->error("La Bombonera: " . $reason);
+                    return;
+                }
+                $y = $world->getSpawnLocation()->getFloorY();
+                foreach (Bombonera::SIGNS as [$x, $z, $title, $detail]) {
+                    if (!Wayfinding::placeSign($world, $x, $y, $z, $title, $detail)) {
+                        $this->getLogger()->error("La Bombonera: falta el cartel de " . $title);
+                        return;
+                    }
+                }
+                [$home, $away] = $this->stadium?->score() ?? [0, 0];
+                Bombonera::renderScore($world, $home, $away);
+                $world->save(true);
+                $this->db?->setMeta("bombonera:v1", "ready");
+                $this->getLogger()->info("La Bombonera a escala real: lista");
+            }, 850);
     }
 
     private function refreshAdventureSites(): void {
@@ -1547,6 +1613,10 @@ class Main extends PluginBase implements Listener {
         }
         $vx = (int) ($lm["visit"][0] ?? $lm["x"]);
         $vz = (int) ($lm["visit"][1] ?? $lm["z"]);
+        if ($key === "la_bombonera" && $this->db?->getMeta("bombonera:v1") !== "ready") {
+            $player->sendMessage(TF::YELLOW . "El estadio todavía se está construyendo.");
+            return;
+        }
         if ($key === "caminito" && $this->db?->getMeta("caminito:v1") === null) {
             [$vx, $vz] = [(int) $lm["x"], (int) $lm["z"]];
         }
@@ -1766,8 +1836,8 @@ class Main extends PluginBase implements Listener {
     // ---------------------------------------------------------------- menús (formularios)
 
     private function openMenu(Player $player): void {
-        $actions = ["provincias", "pasaporte", "misiones", "fauna", "logros", "tienda", "taller", "supervivencia", "circuitos", "penales", "parque", "libre", "hub"];
-        $labels  = ["Viajar a una provincia", "Mi pasaporte", "Mis misiones", "Bitácora de fauna", "Mis logros", "Tienda", "Taller de construcción", "Supervivencia en provincias", "Circuitos", "Penales en La Bombonera", "Parque de diversiones", "Mundo libre (construir)", "Volver al HUB"];
+        $actions = ["provincias", "pasaporte", "misiones", "fauna", "logros", "tienda", "taller", "supervivencia", "circuitos", "penales", "estadio", "parque", "libre", "hub"];
+        $labels  = ["Viajar a una provincia", "Mi pasaporte", "Mis misiones", "Bitácora de fauna", "Mis logros", "Tienda", "Taller de construcción", "Supervivencia en provincias", "Circuitos", "Desafío de penales", "Visitar La Bombonera", "Parque de diversiones", "Mundo libre (construir)", "Volver al HUB"];
         $player->sendForm(new SimpleForm("ArgentinaCraft", "¿Qué querés hacer?", $labels, function (Player $p, int $i) use ($actions): void {
             match ($actions[$i]) {
                 "provincias" => $this->openProvinces($p),
@@ -1778,6 +1848,7 @@ class Main extends PluginBase implements Listener {
                 "tienda"     => $this->openShop($p),
                 "taller"    => $this->openWorkshop($p),
                 "supervivencia" => $this->openReserves($p),
+                "estadio" => $this->teleportToLandmark($p, "la_bombonera"),
                 "parque" => $this->openAmusementPark($p),
                 "circuitos" => $this->openCircuitMap($p),
                 "penales"   => $this->visitPenaltyPitch($p),
