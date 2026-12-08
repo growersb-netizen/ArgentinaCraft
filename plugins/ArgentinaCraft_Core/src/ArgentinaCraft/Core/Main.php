@@ -42,6 +42,7 @@ use ArgentinaCraft\Core\Build\Reserve;
 use ArgentinaCraft\Core\Build\Interiors;
 use ArgentinaCraft\Core\Build\ArchitecturalDetail;
 use ArgentinaCraft\Core\Build\Caminito;
+use ArgentinaCraft\Core\Build\LaBoca;
 use ArgentinaCraft\Core\Build\Corrientes;
 use ArgentinaCraft\Core\Build\Bombonera;
 use ArgentinaCraft\Core\Build\AdventureSites;
@@ -91,6 +92,7 @@ class Main extends PluginBase implements Listener {
     private ?StadiumGame $stadium = null;
     private bool $penaltyBuilding = false;
     private ?string $detailBuilding = null;
+    private bool $laBocaBuilding = false;
     private bool $caminitoBuilding = false;
     private ?string $adventureBuilding = null;
     private AdventureRides $rides;
@@ -168,6 +170,7 @@ class Main extends PluginBase implements Listener {
             $this->refreshNightLighting();
             $this->refreshAdventureSites();
             $this->refreshStadium();
+            $this->refreshLaBoca();
         }), 20);
         $this->getScheduler()->scheduleRepeatingTask(new \pocketmine\scheduler\ClosureTask(function (): void {
             $this->refreshGuides();
@@ -182,6 +185,7 @@ class Main extends PluginBase implements Listener {
             $this->refreshNightLighting();
             $this->refreshAdventureSites();
             $this->refreshStadium();
+            $this->refreshLaBoca();
         }), 40);
         $this->getLogger()->info("ArgentinaCraft Core listo. Portales: " . ($this->portals?->count() ?? 0) . ", provincias: " . count(self::PROVINCES));
     }
@@ -1278,6 +1282,36 @@ class Main extends PluginBase implements Listener {
         }
     }
 
+    private function refreshLaBoca(): void {
+        if ($this->db?->getMeta("bombonera:v1") !== "ready" || $this->laBocaBuilding
+            || $this->db->getMeta("la-boca:v1") === "ready") {
+            return;
+        }
+        $world = $this->getServer()->getWorldManager()->getWorldByName(Bombonera::WORLD);
+        if ($world === null) {
+            return;
+        }
+        $this->laBocaBuilding = true;
+        BuildRunner::start($this, $world, LaBoca::BOUNDS, LaBoca::ops(...),
+            function (bool $ok, string $reason) use ($world): void {
+                $this->laBocaBuilding = false;
+                if (!$ok) {
+                    $this->getLogger()->error("La Boca: " . $reason);
+                    return;
+                }
+                $y = $world->getSpawnLocation()->getFloorY();
+                foreach (LaBoca::SIGNS as [$x, $z, $title, $detail]) {
+                    if (!Wayfinding::placeSign($world, $x, $y, $z, $title, $detail)) {
+                        $this->getLogger()->error("La Boca: falta el cartel de " . $title);
+                        return;
+                    }
+                }
+                $world->save(true);
+                $this->db?->setMeta("la-boca:v1", "ready");
+                $this->getLogger()->info("La Boca, la ribera y el transbordador: listos");
+            }, 850);
+    }
+
     private function refreshStadium(): void {
         if ($this->db === null || $this->stadiumBuilding || $this->adventureBuilding !== null
             || $this->db->getMeta("built:" . Bombonera::WORLD) === null
@@ -1627,8 +1661,13 @@ class Main extends PluginBase implements Listener {
             $player->sendMessage(TF::YELLOW . "El estadio todavía se está construyendo.");
             return;
         }
-        if ($key === "caminito" && $this->db?->getMeta("caminito:v1") === null) {
-            [$vx, $vz] = [(int) $lm["x"], (int) $lm["z"]];
+        if ($this->db?->getMeta("la-boca:v1") !== "ready") {
+            if ($key === "caminito") {
+                [$vx, $vz] = [-70, 8];
+            } elseif (in_array($key, ["vuelta_de_rocha", "puente_transbordador", "rio_de_la_plata"], true)) {
+                $player->sendMessage(TF::YELLOW . "La ribera todavía se está construyendo.");
+                return;
+            }
         }
         $world->loadChunk($vx >> 4, $vz >> 4);
         $y = $world->getSpawnLocation()->getFloorY();

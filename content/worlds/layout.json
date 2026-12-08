@@ -130,13 +130,28 @@
       },
       "caminito": {
         "name": "Caminito",
-        "x": -70,
-        "z": 40,
-        "guide_note": "Entrás por el arco de Caminito. Seguí el empedrado entre los conventillos de colores hasta la plaza y el paseo junto al agua.",
-        "visit": [
-          -70,
-          8
-        ]
+        "x": 149,
+        "z": -77,
+        "guide_note": "Recorré el empedrado entre los conventillos hasta la Vuelta de Rocha, o seguí Brandsen hacia La Bombonera.",
+        "visit": [149, -80]
+      },
+      "vuelta_de_rocha": {
+        "name": "Vuelta de Rocha",
+        "x": 174,
+        "z": -56,
+        "guide_note": "Mirá los barcos desde el paseo junto al Riachuelo y seguí hacia el transbordador."
+      },
+      "puente_transbordador": {
+        "name": "Transbordador Nicolás Avellaneda",
+        "x": 204,
+        "z": -57,
+        "guide_note": "Cruzá desde La Boca hacia la orilla de Isla Maciel por el paso bajo la estructura metálica."
+      },
+      "rio_de_la_plata": {
+        "name": "Mirador al Río de la Plata",
+        "x": 227,
+        "z": -62,
+        "guide_note": "Acá el Riachuelo se ensancha hacia su desembocadura, al este."
       },
       "la_bombonera": {
         "name": "La Bombonera",
