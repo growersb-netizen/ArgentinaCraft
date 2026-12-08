@@ -25,7 +25,7 @@ $cat = new Catalog($docs, $ach, $layout);
 check("el contenido real no tiene errores de validación", $cat->errors() === []);
 if ($cat->errors() !== []) { print_r($cat->errors()); }
 check("misiones de Buenos Aires disponibles", $cat->isAvailable("ba_welcome") && $cat->isAvailable("ba_obelisco") && $cat->isAvailable("ba_explorer") && $cat->isAvailable("ba_hidden_mate"));
-check("las 21 misiones están disponibles (HUB y cuatro provincias)", count(array_filter(array_keys($cat->quests()), fn($id) => $cat->isAvailable($id))) === 21);
+check("las 26 misiones están disponibles (HUB y cuatro provincias)", count(array_filter(array_keys($cat->quests()), fn($id) => $cat->isAvailable($id))) === 26);
 $noCba = $layout; unset($noCba["cordoba"]);
 $catNo = new Catalog($docs, $ach, $noCba);
 check("provincia sin construir: sus misiones NO disponibles", !$catNo->isAvailable("cba_sierras") && $catNo->isAvailable("mza_andes"));
@@ -155,6 +155,8 @@ $R = "500";
 $db->touchPlayer($R, "Explorador");
 $eng->onJoin($R);
 $eng->onNpcTalk($R, "hub_guide_main", "mendoza");
+$eng->onAnimalObserved($R, "mendoza", "mis_loros");
+check("un avistamiento fuera de su hábitat no cuenta", !$db->questDone($R, "mis_loros_observation"));
 check("el diálogo desde otro mundo no acredita la visita", !$db->questDone($R, "hub_guide_main_visit"));
 check("la vuelta por Argentina exige las cinco visitas", !array_filter($eng->active($R), fn($q) => $q["id"] === "argentina_guided_tour"));
 for ($pass = 0; $pass < 10; $pass++) {
@@ -176,6 +178,9 @@ for ($pass = 0; $pass < 10; $pass++) {
                 for ($meters = 0; $meters < $step["distance"]; $meters += 0.5) {
                     $eng->onWalk($R, $step["world"], 0.5);
                 }
+                break;
+            case "observe_animal":
+                $eng->onAnimalObserved($R, $step["world"], $step["habitat"]);
                 break;
             case "talk_to_npc":
                 $eng->onNpcTalk($R, $step["npc"], $step["world"]);

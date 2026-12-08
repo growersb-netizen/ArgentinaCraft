@@ -154,6 +154,17 @@
         "greeting": "La ciudad tiene lugares para explorar de punta a punta, desde el Obelisco hasta La Boca.",
         "tip": "Dicen que alguien dejó una estatua con forma de mate. Buscá lejos de la plaza."
       }
+    ],
+    "habitats": [
+      {
+        "id": "ba_granja",
+        "name": "Gallinas de la granja",
+        "species": "chicken",
+        "x": -25,
+        "z": 18,
+        "terrain": "pasture",
+        "fact": "Las gallinas buscan granos y pequeños insectos en el suelo."
+      }
     ]
   },
   "libre": {
@@ -213,6 +224,26 @@
         "greeting": "En las sierras podés subir saltando de un escalón al otro.",
         "tip": "La luz de la cima marca el final del ascenso. También podés visitar el lago San Roque."
       }
+    ],
+    "habitats": [
+      {
+        "id": "cba_ovejas",
+        "name": "Ovejas serranas",
+        "species": "sheep",
+        "x": 19,
+        "z": 20,
+        "terrain": "pasture",
+        "fact": "Las ovejas pastan en grupo. Sus cascos las ayudan a caminar sobre terrenos desparejos."
+      },
+      {
+        "id": "cba_conejos",
+        "name": "Conejos del lago",
+        "species": "rabbit",
+        "x": 53,
+        "z": 34,
+        "terrain": "meadow",
+        "fact": "Los conejos se mueven a saltos y usan sus orejas para escuchar a distancia."
+      }
     ]
   },
   "mendoza": {
@@ -265,6 +296,17 @@
         "greeting": "Desde los viñedos se ven las montañas de los Andes.",
         "tip": "Para completar el desafío, subí por los escalones hasta la parte nevada."
       }
+    ],
+    "habitats": [
+      {
+        "id": "mza_llamas",
+        "name": "Llamas de los Andes",
+        "species": "llama",
+        "x": -21,
+        "z": 20,
+        "terrain": "dry",
+        "fact": "Las llamas están adaptadas a la altura andina y se usan tradicionalmente como animales de carga."
+      }
     ]
   },
   "misiones": {
@@ -298,6 +340,17 @@
         "uniform": "317e47",
         "greeting": "La tierra colorada te lleva al mirador de las Cataratas del Iguazú.",
         "tip": "Seguí caminando por la selva y sumá distancia para el desafío de los 500 bloques."
+      }
+    ],
+    "habitats": [
+      {
+        "id": "mis_loros",
+        "name": "Loros de la selva",
+        "species": "parrot",
+        "x": 8,
+        "z": 38,
+        "terrain": "forest",
+        "fact": "Los loros comen frutos y semillas. En la selva ayudan a dispersarlas."
       }
     ]
   }

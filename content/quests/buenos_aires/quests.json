@@ -157,6 +157,22 @@
       "rewards": {
         "coins": 10
       }
+    },
+    {
+      "id": "ba_granja_observation",
+      "name": "Bitácora: Gallinas de la granja",
+      "category": "wildlife",
+      "steps": [
+        {
+          "id": "observe",
+          "type": "observe_animal",
+          "habitat": "ba_granja",
+          "description": "Encontrá y tocá un animal de este grupo (X -25, Z 18)"
+        }
+      ],
+      "rewards": {
+        "coins": 15
+      }
     }
   ]
 }

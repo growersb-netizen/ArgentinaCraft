@@ -77,6 +77,38 @@
       "rewards": {
         "coins": 10
       }
+    },
+    {
+      "id": "cba_ovejas_observation",
+      "name": "Bitácora: Ovejas serranas",
+      "category": "wildlife",
+      "steps": [
+        {
+          "id": "observe",
+          "type": "observe_animal",
+          "habitat": "cba_ovejas",
+          "description": "Encontrá y tocá un animal de este grupo (X 19, Z 20)"
+        }
+      ],
+      "rewards": {
+        "coins": 15
+      }
+    },
+    {
+      "id": "cba_conejos_observation",
+      "name": "Bitácora: Conejos del lago",
+      "category": "wildlife",
+      "steps": [
+        {
+          "id": "observe",
+          "type": "observe_animal",
+          "habitat": "cba_conejos",
+          "description": "Encontrá y tocá un animal de este grupo (X 53, Z 34)"
+        }
+      ],
+      "rewards": {
+        "coins": 15
+      }
     }
   ]
 }

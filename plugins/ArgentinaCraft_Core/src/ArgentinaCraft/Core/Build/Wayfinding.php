@@ -45,7 +45,7 @@ final class Wayfinding {
         return $count;
     }
 
-    private static function markRoute(World $world, int $x, int $z, int $endX, int $endZ, int $y): void {
+    public static function markRoute(World $world, int $x, int $z, int $endX, int $endZ, int $y): void {
         $grass = VanillaBlocks::GRASS()->getTypeId();
         $air = VanillaBlocks::AIR()->getTypeId();
         $path = VanillaBlocks::GRASS_PATH();
@@ -64,7 +64,7 @@ final class Wayfinding {
         }
     }
 
-    private static function placeSign(World $world, int $x, int $y, int $z, string $title, string $detail): bool {
+    public static function placeSign(World $world, int $x, int $y, int $z, string $title, string $detail): bool {
         if ($world->loadChunk($x >> 4, $z >> 4) === null) {
             return false;
         }

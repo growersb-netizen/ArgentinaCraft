@@ -34,6 +34,8 @@ use ArgentinaCraft\Core\Build\BuildRunner;
 use ArgentinaCraft\Core\Build\HubBlueprint;
 use ArgentinaCraft\Core\Build\Wayfinding;
 use ArgentinaCraft\Core\Entity\Guide;
+use ArgentinaCraft\Core\Entity\Wildlife;
+use ArgentinaCraft\Core\Build\Habitat;
 use pocketmine\entity\Location;
 use pocketmine\block\VanillaBlocks;
 use pocketmine\color\Color;
@@ -51,6 +53,8 @@ class Main extends PluginBase implements Listener {
     private ?Database $db = null;
     /** @var array<string, Guide> */
     private array $guides = [];
+    /** @var array<string, Wildlife> */
+    private array $wildlife = [];
     private ?PortalManager $portals = null;
     private ?Catalog $catalog = null;
     private ?Engine $engine = null;
@@ -100,9 +104,11 @@ class Main extends PluginBase implements Listener {
         $this->getScheduler()->scheduleDelayedTask(new \pocketmine\scheduler\ClosureTask(function (): void {
             $this->autoBuild();
             $this->refreshGuides(true);
+            $this->refreshWildlife(true);
         }), 20);
         $this->getScheduler()->scheduleRepeatingTask(new \pocketmine\scheduler\ClosureTask(function (): void {
             $this->refreshGuides();
+            $this->refreshWildlife();
         }), 40);
         $this->getLogger()->info("ArgentinaCraft Core listo. Portales: " . ($this->portals?->count() ?? 0) . ", provincias: " . count(self::PROVINCES));
     }
@@ -185,12 +191,13 @@ class Main extends PluginBase implements Listener {
     }
 
     public function onDisable(): void {
-        foreach ($this->guides as $guide) {
-            if (!$guide->isClosed()) {
-                $guide->close();
+        foreach (array_merge($this->guides, $this->wildlife) as $entity) {
+            if (!$entity->isClosed()) {
+                $entity->close();
             }
         }
         $this->guides = [];
+        $this->wildlife = [];
         $this->db?->close();
         $this->db = null;
     }
@@ -333,7 +340,7 @@ class Main extends PluginBase implements Listener {
                             $messages = $this->engine->onNpcTalk(PlayerId::of($player), $npc["id"], $player->getWorld()->getFolderName());
                             $this->tell($player, $messages);
                             if ($messages !== []) {
-                                $this->celebrateGuideVisit($player);
+                                $this->celebrateDiscovery($player);
                             }
                         }
                         $player->sendForm(new SimpleForm($npc["name"], $npc["greeting"], ["Dame una pista", "Mis misiones", "Cerrar"],
@@ -352,7 +359,62 @@ class Main extends PluginBase implements Listener {
         }
     }
 
-    private function celebrateGuideVisit(Player $player): void {
+    private function refreshWildlife(bool $loadHabitats = false): void {
+        foreach ($this->layout as $name => $layout) {
+            if (!is_array($layout) || empty($layout["habitats"]) || $this->db?->getMeta("built:" . $name) === null) {
+                continue;
+            }
+            $world = $this->getServer()->getWorldManager()->getWorldByName($name);
+            if ($world === null) {
+                continue;
+            }
+            $y = $world->getSpawnLocation()->getFloorY();
+            foreach ($layout["habitats"] as $habitat) {
+                $id = $habitat["id"];
+                if ($this->db->getMeta("habitat:v1:" . $id) === null) {
+                    [$spawnX, $spawnZ] = $layout["spawn"];
+                    $hx = $habitat["x"];
+                    $hz = $habitat["z"];
+                    Wayfinding::markRoute($world, $spawnX, $spawnZ, $hx, $hz, $y);
+                    Habitat::decorate($world, $hx, $y, $hz, $habitat["terrain"]);
+                    Wayfinding::placeSign($world, $hx, $y, $hz - 3, $habitat["name"], "Tocá un animal");
+                    $world->save(true);
+                    $this->db->setMeta("habitat:v1:" . $id, "1");
+                }
+                foreach (Habitat::ANIMAL_OFFSETS as $index => [$dx, $dz]) {
+                    $key = $id . ":" . $index;
+                    if (isset($this->wildlife[$key]) && !$this->wildlife[$key]->isClosed()) {
+                        continue;
+                    }
+                    $x = $habitat["x"] + $dx;
+                    $z = $habitat["z"] + $dz;
+                    if ($loadHabitats) {
+                        $world->loadChunk($x >> 4, $z >> 4);
+                    }
+                    if (!$world->isChunkLoaded($x >> 4, $z >> 4)
+                        || !$world->getBlockAt($x, $y - 1, $z)->isSolid()
+                        || $world->getBlockAt($x, $y, $z)->getTypeId() !== VanillaBlocks::AIR()->getTypeId()
+                        || $world->getBlockAt($x, $y + 1, $z)->getTypeId() !== VanillaBlocks::AIR()->getTypeId()) {
+                        continue;
+                    }
+                    $animal = Wildlife::create($habitat["species"], new Location($x + 0.5, $y, $z + 0.5, $world, 0, 0),
+                        function (Player $player) use ($habitat, $name): void {
+                            $messages = $this->engine?->onAnimalObserved(PlayerId::of($player), $name, $habitat["id"]) ?? [];
+                            $this->tell($player, $messages);
+                            if ($messages !== []) {
+                                $this->celebrateDiscovery($player);
+                            }
+                            $this->infoForm($player, $habitat["name"], [$habitat["fact"]]);
+                        });
+                    $this->wildlife[$key] = $animal;
+                    $animal->spawnToAll();
+                    $this->getLogger()->debug("Fauna disponible: " . $key);
+                }
+            }
+        }
+    }
+
+    private function celebrateDiscovery(Player $player): void {
         $center = $player->getPosition();
         $blue = new DustParticle(new Color(116, 199, 244));
         $white = new DustParticle(new Color(255, 246, 209));
@@ -666,19 +728,35 @@ class Main extends PluginBase implements Listener {
     // ---------------------------------------------------------------- menús (formularios)
 
     private function openMenu(Player $player): void {
-        $actions = ["provincias", "pasaporte", "misiones", "logros", "tienda", "libre", "hub"];
-        $labels  = ["Viajar a una provincia", "Mi pasaporte", "Mis misiones", "Mis logros", "Tienda", "Mundo libre (construir)", "Volver al HUB"];
+        $actions = ["provincias", "pasaporte", "misiones", "fauna", "logros", "tienda", "libre", "hub"];
+        $labels  = ["Viajar a una provincia", "Mi pasaporte", "Mis misiones", "Bitácora de fauna", "Mis logros", "Tienda", "Mundo libre (construir)", "Volver al HUB"];
         $player->sendForm(new SimpleForm("ArgentinaCraft", "¿Qué querés hacer?", $labels, function (Player $p, int $i) use ($actions): void {
             match ($actions[$i]) {
                 "provincias" => $this->openProvinces($p),
                 "pasaporte"  => $this->infoForm($p, "Tu pasaporte", $this->passportLines($p)),
                 "misiones"   => $this->infoForm($p, "Tus misiones", $this->questLines($p)),
+                "fauna"     => $this->infoForm($p, "Bitácora de fauna", $this->wildlifeLines($p)),
                 "logros"     => $this->infoForm($p, "Tus logros", $this->achievementLines($p)),
                 "tienda"     => $this->openShop($p),
                 "libre"      => $this->teleportToFree($p),
                 "hub"        => $this->teleportToHub($p),
             };
         }));
+    }
+
+    /** @return list<string> */
+    private function wildlifeLines(Player $player): array {
+        $id = PlayerId::of($player);
+        $lines = ["Seguí los senderos y tocá un animal para registrar el avistamiento.", ""];
+        foreach (self::PROVINCES as $name => [$label]) {
+            foreach ($this->layout[$name]["habitats"] ?? [] as $habitat) {
+                $seen = $this->db?->questDone($id, $habitat["id"] . "_observation") ?? false;
+                $lines[] = ($seen ? TF::GREEN . "Visto: " : TF::YELLOW . "Por descubrir: ")
+                    . $habitat["name"] . TF::WHITE . " · " . $label
+                    . " (X " . $habitat["x"] . ", Z " . $habitat["z"] . ")";
+            }
+        }
+        return $lines;
     }
 
     private function openProvinces(Player $player): void {

@@ -92,3 +92,9 @@ Economía: ya no se pagan monedas por teletransportarse; las pagan misiones y lo
 - Cinco entidades humanoides con traje propio. Luz recibe en el HUB y Tango, Sol, Cumbre y Yacaré esperan cerca de la llegada de sus provincias. Al tocarlas se abre un diálogo con una pista local y acceso al listado de misiones.
 - El juego suma cinco conversaciones y «La vuelta por Argentina». Al visitar a los cinco guías y volver a hablar con Luz, se ganan 75 monedas y el título «Embajador de ArgentinaCraft». Los avances de diálogo tienen una celebración de partículas para el jugador. El catálogo contiene 21 misiones.
 - Los guías se crean a partir del layout y no se guardan dentro de los mundos. Sus misiones se guardan en la base de progreso existente. La apariencia y el diálogo táctil quedan pendientes de comprobación con el cliente físico.
+
+## Fauna y bitácora
+
+- Las cuatro provincias tienen cinco hábitats con carteles, vegetación y senderos. Hay quince entidades pasivas repartidas entre gallinas, ovejas, conejos, llamas y loros. Se instancian en el servidor y caminan en su entorno cuando tienen jugadores cerca.
+- Al tocar un animal se abre una ficha. La primera observación en cada hábitat completa una misión, gana 15 monedas y queda registrada en **Bitácora de fauna** desde `/menu`. Hay 26 misiones en el catálogo.
+- Dos arranques aislados sobre una copia de mundos existentes verificaron quince entidades sin duplicados, cinco carteles físicos y ausencia de regeneración del mapa. Pasaron 118 comprobaciones de lógica. Quedan por verificar la apariencia, el movimiento con jugadores y la interacción táctil desde un cliente Bedrock real. La fauna usa comportamiento de exploración acotado, sin reproducción ni domesticación.

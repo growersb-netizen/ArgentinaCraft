@@ -13,7 +13,7 @@ namespace ArgentinaCraft\Core\Quest;
  */
 final class Catalog {
 
-    public const STEP_TYPES = ["arrive_in_world", "reach_location", "talk_to_npc", "find_secret", "walk_distance", "claim"];
+    public const STEP_TYPES = ["arrive_in_world", "reach_location", "talk_to_npc", "find_secret", "walk_distance", "claim", "observe_animal"];
 
     /** @var array<string,array<string,mixed>> */
     private array $quests = [];
@@ -144,6 +144,16 @@ final class Catalog {
                     return null;
                 }
                 return $base + ["distance" => $d];
+            case "observe_animal":
+                $id = (string) ($s["habitat"] ?? "");
+                foreach ($this->layout[$base["world"]]["habitats"] ?? [] as $habitat) {
+                    if ($habitat["id"] === $id) {
+                        return $base + ["habitat" => $id];
+                    }
+                }
+                $this->errors[] = "misión $qid/$sid: hábitat '$id' no existe en el mundo";
+                $reason = "hábitat sin resolver";
+                return null;
             case "talk_to_npc":
                 $npc = (string) ($s["npc_id"] ?? "");
                 if (!$this->npcExists($npc)) {
