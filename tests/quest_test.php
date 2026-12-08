@@ -8,6 +8,9 @@ require $src . "Storage/Database.php";
 require $src . "Quest/Catalog.php";
 require $src . "Quest/Engine.php";
 require $src . "Build/Workshop.php";
+require $src . "Build/Reserve.php";
+
+use ArgentinaCraft\Core\Build\Reserve;
 
 use ArgentinaCraft\Core\Build\Workshop;
 
@@ -223,6 +226,11 @@ foreach ($models as $key => $model) {
 $before = $db->coins($R);
 check("el taller paga una sola vez", $db->award($R, 35, "Obelisco", "build:obelisco")
     && !$db->award($R, 35, "Obelisco", "build:obelisco") && $db->coins($R) === $before + 35);
+
+check("entrada de supervivencia dentro de la zona", Reserve::contains(...Reserve::ENTRY));
+check("la plaza queda fuera de supervivencia", !Reserve::contains(0, 8));
+check("el borde de la zona no se puede editar", Reserve::contains(144, 2) && !Reserve::interior(144, 2));
+check("la cantera está dentro de la zona editable", Reserve::interior(167, -6));
 
 $db->close();
 foreach ([$f, "$f-wal", "$f-shm"] as $x) { @unlink($x); }

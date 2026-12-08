@@ -9,6 +9,9 @@ use pocketmine\entity\EntitySizeInfo;
 use pocketmine\entity\Location;
 use pocketmine\entity\NeverSavedWithChunkEntity;
 use pocketmine\event\entity\EntityDamageEvent;
+use pocketmine\event\entity\EntityDamageByEntityEvent;
+use pocketmine\item\VanillaItems;
+use pocketmine\block\VanillaBlocks;
 use pocketmine\math\Vector3;
 use pocketmine\player\Player;
 
@@ -18,7 +21,7 @@ abstract class Wildlife extends Entity implements NeverSavedWithChunkEntity {
     protected const WIDTH = 0.6;
     private int $nextHeading = 0;
 
-    public function __construct(Location $location, private \Closure $observe) {
+    public function __construct(Location $location, private \Closure $observe, private ?\Closure $hunt = null) {
         parent::__construct($location);
         $this->home = $location->asVector3();
         $this->setCanSaveWithChunk(false);
@@ -26,13 +29,13 @@ abstract class Wildlife extends Entity implements NeverSavedWithChunkEntity {
 
     private Vector3 $home;
 
-    public static function create(string $species, Location $location, \Closure $observe): self {
+    public static function create(string $species, Location $location, \Closure $observe, ?\Closure $hunt = null): self {
         return match ($species) {
-            "chicken" => new HabitatChicken($location, $observe),
-            "sheep" => new HabitatSheep($location, $observe),
-            "rabbit" => new HabitatRabbit($location, $observe),
-            "llama" => new HabitatLlama($location, $observe),
-            "parrot" => new HabitatParrot($location, $observe),
+            "chicken" => new HabitatChicken($location, $observe, $hunt),
+            "sheep" => new HabitatSheep($location, $observe, $hunt),
+            "rabbit" => new HabitatRabbit($location, $observe, $hunt),
+            "llama" => new HabitatLlama($location, $observe, $hunt),
+            "parrot" => new HabitatParrot($location, $observe, $hunt),
         };
     }
 
@@ -45,7 +48,28 @@ abstract class Wildlife extends Entity implements NeverSavedWithChunkEntity {
     protected function getInitialGravity(): float { return 0.08; }
 
     public function attack(EntityDamageEvent $source): void {
-        $source->cancel();
+        if (!$source instanceof EntityDamageByEntityEvent || !$source->getDamager() instanceof Player
+            || $this->hunt === null || !($this->hunt)($source->getDamager(), $this)) {
+            $source->cancel();
+            return;
+        }
+        parent::attack($source);
+    }
+
+    protected function onDeath(): void {
+        if ($this->hunt === null) {
+            return;
+        }
+        $loot = match (static::getNetworkTypeId()) {
+            "minecraft:chicken" => [VanillaItems::RAW_CHICKEN(), VanillaItems::FEATHER()],
+            "minecraft:sheep" => [VanillaItems::RAW_MUTTON(), VanillaBlocks::WOOL()->asItem()],
+            "minecraft:llama" => [VanillaItems::LEATHER()],
+            "minecraft:rabbit" => [VanillaItems::RAW_RABBIT(), VanillaItems::RABBIT_HIDE()],
+            default => [],
+        };
+        foreach ($loot as $item) {
+            $this->getWorld()->dropItem($this->getPosition(), $item);
+        }
     }
 
     public function onInteract(Player $player, Vector3 $clickPos): bool {
@@ -58,7 +82,7 @@ abstract class Wildlife extends Entity implements NeverSavedWithChunkEntity {
         if ($this->isClosed()) {
             return false;
         }
-        if ($currentTick >= $this->nextHeading && $this->isOnGround() && $this->getViewers() !== []) {
+        if ($this->isAlive() && $currentTick >= $this->nextHeading && $this->isOnGround() && $this->getViewers() !== []) {
             $this->nextHeading = $currentTick + mt_rand(24, 58);
             $pos = $this->getPosition();
             $dx = $pos->x - $this->home->x;

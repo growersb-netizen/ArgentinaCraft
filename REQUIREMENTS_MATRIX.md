@@ -111,3 +111,9 @@ Economía: ya no se pagan monedas por teletransportarse; las pagan misiones y lo
 - Cuatro modelos con referencia física y materiales: Obelisco, fachada jesuítica, bodega mendocina y mirador del Iguazú. El revisor toma en cuenta material, posición y huecos, ofrece pistas de corrección y registra una recompensa por modelo.
 - El taller usa parcelas protegidas y los materiales del desafío. El mundo libre sigue disponible para construir sin plano.
 - Pasaron 128 comprobaciones automatizadas. Un arranque aislado generó los cuatro modelos y verificó sus bloques y carteles en chunks reales. Quedan por probar el manejo táctil, los materiales y la entrega desde el cliente Bedrock.
+
+## Exploración libre y supervivencia en las provincias
+
+- El menú y los guías permiten viajar a cuatro zonas de supervivencia en los mismos mundos de las provincias. Cada zona incorpora árboles talables, depósitos de piedra y carbón, fauna que suelta recursos y terreno editable para fabricar y construir sin misión.
+- Se activa supervivencia al entrar y aventura al salir. Las plazas, monumentos, bordes y animales de observación conservan su protección. Las zonas tienen cartel para volver a la plaza o al HUB.
+- Las zonas se construyen una sola vez y el terreno no se repone automáticamente. Los animales de supervivencia pueden reaparecer tras un intervalo. Las pruebas aisladas comprobaron bloques de madera, piedra y carbón en las cuatro provincias antes y después de reiniciar, y los cuatro carteles de regreso. Pasaron 132 comprobaciones de lógica. Quedan por probar la recolección, el combate y los cambios de modo con un jugador Bedrock real.

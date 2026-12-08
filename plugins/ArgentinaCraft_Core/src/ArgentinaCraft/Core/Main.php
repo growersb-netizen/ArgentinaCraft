@@ -35,6 +35,8 @@ use ArgentinaCraft\Core\Build\HubBlueprint;
 use ArgentinaCraft\Core\Build\Wayfinding;
 use ArgentinaCraft\Core\Build\VisitorStation;
 use ArgentinaCraft\Core\Build\Workshop;
+use ArgentinaCraft\Core\Build\Reserve;
+use pocketmine\entity\Entity;
 use pocketmine\block\tile\Sign;
 use ArgentinaCraft\Core\Entity\Guide;
 use ArgentinaCraft\Core\Entity\Wildlife;
@@ -60,6 +62,8 @@ class Main extends PluginBase implements Listener {
     private array $wildlife = [];
     private array $models = [];
     private array $workshopRequests = [];
+    private array $reserveRespawn = [];
+    private ?string $reserveBuilding = null;
     private ?PortalManager $portals = null;
     private ?Catalog $catalog = null;
     private ?Engine $engine = null;
@@ -112,10 +116,12 @@ class Main extends PluginBase implements Listener {
             $this->autoBuild();
             $this->refreshGuides(true);
             $this->refreshWildlife(true);
+            $this->refreshReserves();
         }), 20);
         $this->getScheduler()->scheduleRepeatingTask(new \pocketmine\scheduler\ClosureTask(function (): void {
             $this->refreshGuides();
             $this->refreshWildlife();
+            $this->refreshReserves();
         }), 40);
         $this->getLogger()->info("ArgentinaCraft Core listo. Portales: " . ($this->portals?->count() ?? 0) . ", provincias: " . count(self::PROVINCES));
     }
@@ -183,12 +189,27 @@ class Main extends PluginBase implements Listener {
     }
 
     /** Modo de juego según el mundo: libre = creativo, el resto = aventura (no se rompe nada). */
-    private function applyMode(Player $player): void {
-        $folder = $player->getWorld()->getFolderName();
-        $mode = ($folder === Workshop::WORLD || $this->isFreeWorld($folder)) ? GameMode::CREATIVE() : GameMode::ADVENTURE();
+    private function applyMode(Player $player, ?Position $position = null): void {
+        $position ??= $player->getPosition();
+        $folder = $position->getWorld()->getFolderName();
+        $mode = match (true) {
+            $folder === Workshop::WORLD || $this->isFreeWorld($folder) => GameMode::CREATIVE(),
+            $this->inReserve($position) => GameMode::SURVIVAL(),
+            default => GameMode::ADVENTURE(),
+        };
         if ($player->getGamemode() !== $mode) {
             $player->setGamemode($mode);
         }
+    }
+
+    private function inReserve(Position $position, bool $interior = false): bool {
+        $name = $position->getWorld()->getFolderName();
+        if (!isset($this->layout[$name]["reserve"]) || $this->db?->getMeta("reserve:v1:" . $name) === null) {
+            return false;
+        }
+        $x = $position->getFloorX();
+        $z = $position->getFloorZ();
+        return $interior ? Reserve::interior($x, $z) : Reserve::contains($x, $z);
     }
 
     /** @param list<string> $msgs */
@@ -263,6 +284,10 @@ class Main extends PluginBase implements Listener {
             $groundY = $world->getSpawnLocation()->getFloorY() - 1;
             $this->tell($player, $this->engine->onPosition(PlayerId::of($player), $world->getFolderName(), $to->x, $to->z, null, $to->y - $groundY));
         }
+        if ($this->inReserve($from) !== $this->inReserve($to)) {
+            $this->applyMode($player, $to);
+            $player->sendTip($this->inReserve($to) ? "Supervivencia · recolectá y construí" : "Zona turística protegida");
+        }
         $this->checkPortal($player, $to);
     }
 
@@ -278,7 +303,7 @@ class Main extends PluginBase implements Listener {
             if (!$this->canEditWorkshop($player, $e->getBlock()->getPosition())) {
                 $e->cancel();
             }
-        } elseif (!$this->canBuild($player)) {
+        } elseif (!$this->canBuild($player) && !($this->inReserve($player->getPosition()) && $this->inReserve($e->getBlock()->getPosition(), true))) {
             $e->cancel();
         }
     }
@@ -295,12 +320,19 @@ class Main extends PluginBase implements Listener {
                 }
             }
         } elseif (!$this->canBuild($player)) {
-            $e->cancel();
+            foreach ($e->getTransaction()->getBlocks() as [$x, $y, $z]) {
+                $target = new Position($x, $y, $z, $player->getWorld());
+                if (!$this->inReserve($player->getPosition()) || !$this->inReserve($target, true)) {
+                    $e->cancel();
+                    return;
+                }
+            }
         }
     }
 
     public function onDrop(PlayerDropItemEvent $e): void {
-        if (!$this->canBuild($e->getPlayer())) {
+        $player = $e->getPlayer();
+        if (!$this->canBuild($player) && !$this->inReserve($player->getPosition())) {
             $e->cancel();
         }
     }
@@ -325,6 +357,25 @@ class Main extends PluginBase implements Listener {
         $name = $world->getFolderName();
         $p = $e->getBlock()->getPosition();
         $tile = $world->getTile($p);
+        if ($tile instanceof Sign && $this->inReserve($p)
+            && $p->getFloorX() === Reserve::BOUNDS[0] && $p->getFloorZ() === Reserve::ENTRY[1] + 2
+            && $tile->getText()->getLines() === Wayfinding::signLines("Supervivencia", "Talá y miná")) {
+            $e->cancel();
+            $player->sendForm(new SimpleForm("Zona de supervivencia", "Talar, minar y construir queda disponible mientras estés dentro.",
+                ["Volver a la plaza", "Volver al HUB", "Cerrar"],
+                function (Player $p, int $option) use ($name): void {
+                    if (!$this->inReserve($p->getPosition())) {
+                        return;
+                    }
+                    if ($option === 0) {
+                        $this->teleportToProvince($p, $name);
+                    } elseif ($option === 1) {
+                        $this->teleportToHub($p);
+                    }
+                }));
+            return;
+        }
+
         if ($name === Workshop::WORLD && $tile instanceof Sign
             && $tile->getText()->getLines() === Wayfinding::signLines("Taller", "Tocá: opciones")) {
             $e->cancel();
@@ -410,7 +461,7 @@ class Main extends PluginBase implements Listener {
                                 $this->celebrateDiscovery($player);
                             }
                         }
-                        $player->sendForm(new SimpleForm($npc["name"], $npc["greeting"], ["Qué visitar", "Dame una pista", "Mis misiones", "Taller de construcción", "Cerrar"],
+                        $player->sendForm(new SimpleForm($npc["name"], $npc["greeting"], ["Qué visitar", "Dame una pista", "Mis misiones", "Taller de construcción", "Zonas de supervivencia", "Cerrar"],
                             function (Player $p, int $index) use ($npc): void {
                                 if ($index === 0) {
                                     $this->openLocalGuide($p);
@@ -420,6 +471,8 @@ class Main extends PluginBase implements Listener {
                                     $this->infoForm($p, "Tus misiones", $this->questLines($p));
                                 } elseif ($index === 3) {
                                     $this->openWorkshop($p);
+                                } elseif ($index === 4) {
+                                    $this->openReserves($p);
                                 }
                             }));
                     });
@@ -528,6 +581,91 @@ class Main extends PluginBase implements Listener {
                 }
             }
         }
+    }
+
+    private function refreshReserves(): void {
+        if ($this->db === null) {
+            return;
+        }
+        foreach ($this->layout as $name => $layout) {
+            if (!is_array($layout) || !isset($layout["reserve"]) || $this->db->getMeta("built:" . $name) === null) {
+                continue;
+            }
+            $world = $this->getServer()->getWorldManager()->getWorldByName($name);
+            if ($world === null) {
+                continue;
+            }
+            if ($this->db->getMeta("reserve:v1:" . $name) === null) {
+                if ($this->reserveBuilding !== null) {
+                    continue;
+                }
+                $this->reserveBuilding = $name;
+                BuildRunner::start($this, $world, Reserve::BOUNDS,
+                    static fn(int $ground): \Generator => Reserve::ops($ground, $name),
+                    function (bool $ok, string $detail) use ($world, $layout, $name): void {
+                        $this->reserveBuilding = null;
+                        if (!$ok) {
+                            $this->getLogger()->error("Zona de supervivencia " . $name . ": " . $detail);
+                            return;
+                        }
+                        $y = $world->getSpawnLocation()->getFloorY();
+                        Wayfinding::placeSign($world, Reserve::BOUNDS[0], $y, Reserve::ENTRY[1] + 2, "Supervivencia", "Talá y miná");
+                        $world->save(true);
+                        $this->db?->setMeta("reserve:v1:" . $name, "1");
+                        $this->getLogger()->info("Zona de supervivencia lista: " . $name);
+                    });
+                continue;
+            }
+            $y = $world->getSpawnLocation()->getFloorY();
+            foreach ([[153, 5], [155, 5], [157, 5]] as $index => [$x, $z]) {
+                $key = "reserve:" . $name . ":" . $index;
+                $animal = $this->wildlife[$key] ?? null;
+                if ($animal !== null && !$animal->isClosed()) {
+                    continue;
+                }
+                if (($this->reserveRespawn[$key] ?? 0) > time()
+                    || !$world->isChunkLoaded($x >> 4, $z >> 4)
+                    || !$world->getBlockAt($x, $y - 1, $z)->isSolid()
+                    || $world->getBlockAt($x, $y, $z)->isSolid()
+                    || $world->getBlockAt($x, $y + 1, $z)->isSolid()) {
+                    continue;
+                }
+                $animal = Wildlife::create($layout["reserve"]["species"], new Location($x + 0.5, $y, $z + 0.5, $world, 0, 0),
+                    static function (Player $player): void { $player->sendTip("Fauna de la zona de supervivencia"); },
+                    function (Player $player, Entity $target) use ($key): bool {
+                        if ($player->getWorld() !== $target->getWorld() || $player->getGamemode() !== GameMode::SURVIVAL()
+                            || !$this->inReserve($player->getPosition()) || !$this->inReserve($target->getPosition(), true)) {
+                            return false;
+                        }
+                        $this->reserveRespawn[$key] = time() + 180;
+                        return true;
+                    });
+                $this->wildlife[$key] = $animal;
+                $animal->spawnToAll();
+            }
+        }
+    }
+
+    private function openReserves(Player $player): void {
+        $worlds = array_values(array_filter(array_keys(self::PROVINCES), fn(string $name): bool => isset($this->layout[$name]["reserve"])));
+        $buttons = array_map(fn(string $name): string => $this->layout[$name]["reserve"]["name"], $worlds);
+        $player->sendForm(new SimpleForm("Supervivencia en provincias", "Acá podés talar, minar, fabricar, cazar y hacer tu refugio. Tu construcción queda guardada.", $buttons,
+            function (Player $p, int $index) use ($worlds): void {
+                $name = $worlds[$index];
+                $world = $this->getServer()->getWorldManager()->getWorldByName($name);
+                if ($world === null || $this->db?->getMeta("reserve:v1:" . $name) === null) {
+                    $p->sendMessage(TF::YELLOW . "La zona todavía se está preparando.");
+                    return;
+                }
+                [$x, $z] = Reserve::ENTRY;
+                $world->loadChunk($x >> 4, $z >> 4);
+                $y = $world->getHighestBlockAt($x, $z);
+                if ($y !== null && $p->teleport(new Location($x + 0.5, $y + 1, $z + 0.5, $world, 270, 0))) {
+                    $this->applyMode($p);
+                    $this->recordProvinceVisit($p, $name);
+                    $p->sendMessage(TF::GREEN . "Zona de supervivencia. Buscá madera para hacer tus primeras herramientas.");
+                }
+            }));
     }
 
     private function celebrateDiscovery(Player $player): void {
@@ -847,8 +985,8 @@ class Main extends PluginBase implements Listener {
     // ---------------------------------------------------------------- menús (formularios)
 
     private function openMenu(Player $player): void {
-        $actions = ["provincias", "pasaporte", "misiones", "fauna", "logros", "tienda", "taller", "libre", "hub"];
-        $labels  = ["Viajar a una provincia", "Mi pasaporte", "Mis misiones", "Bitácora de fauna", "Mis logros", "Tienda", "Taller de construcción", "Mundo libre (construir)", "Volver al HUB"];
+        $actions = ["provincias", "pasaporte", "misiones", "fauna", "logros", "tienda", "taller", "supervivencia", "libre", "hub"];
+        $labels  = ["Viajar a una provincia", "Mi pasaporte", "Mis misiones", "Bitácora de fauna", "Mis logros", "Tienda", "Taller de construcción", "Supervivencia en provincias", "Mundo libre (construir)", "Volver al HUB"];
         $player->sendForm(new SimpleForm("ArgentinaCraft", "¿Qué querés hacer?", $labels, function (Player $p, int $i) use ($actions): void {
             match ($actions[$i]) {
                 "provincias" => $this->openProvinces($p),
@@ -858,6 +996,7 @@ class Main extends PluginBase implements Listener {
                 "logros"     => $this->infoForm($p, "Tus logros", $this->achievementLines($p)),
                 "tienda"     => $this->openShop($p),
                 "taller"    => $this->openWorkshop($p),
+                "supervivencia" => $this->openReserves($p),
                 "libre"      => $this->teleportToFree($p),
                 "hub"        => $this->teleportToHub($p),
             };

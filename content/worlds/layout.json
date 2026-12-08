@@ -170,7 +170,11 @@
         "terrain": "pasture",
         "fact": "Las gallinas buscan granos y pequeños insectos en el suelo."
       }
-    ]
+    ],
+    "reserve": {
+      "name": "Monte pampeano",
+      "species": "chicken"
+    }
   },
   "libre": {
     "spawn": [
@@ -252,7 +256,11 @@
         "terrain": "meadow",
         "fact": "Los conejos se mueven a saltos y usan sus orejas para escuchar a distancia."
       }
-    ]
+    ],
+    "reserve": {
+      "name": "Cantera serrana",
+      "species": "sheep"
+    }
   },
   "mendoza": {
     "spawn": [
@@ -318,7 +326,11 @@
         "terrain": "dry",
         "fact": "Las llamas están adaptadas a la altura andina y se usan tradicionalmente como animales de carga."
       }
-    ]
+    ],
+    "reserve": {
+      "name": "Puesto andino",
+      "species": "llama"
+    }
   },
   "misiones": {
     "spawn": [
@@ -364,6 +376,10 @@
         "terrain": "forest",
         "fact": "Los loros comen frutos y semillas. En la selva ayudan a dispersarlas."
       }
-    ]
+    ],
+    "reserve": {
+      "name": "Claro misionero",
+      "species": "rabbit"
+    }
   }
 }
