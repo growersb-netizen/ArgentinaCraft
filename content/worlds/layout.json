@@ -143,6 +143,24 @@
         "x": 85,
         "z": 55,
         "guide_note": "El estadio está del otro lado de la Plaza de Mayo. Entrá por el túnel norte para llegar a la cancha."
+      },
+      "corrientes": {
+        "name": "Calle Corrientes",
+        "x": 44,
+        "z": 107,
+        "guide_note": "Recorré las marquesinas encendidas y entrá a la sala por la vereda de Corrientes."
+      },
+      "teatro_opera": {
+        "name": "Teatro Ópera",
+        "x": 60,
+        "z": 108,
+        "guide_note": "Recorré las marquesinas encendidas y entrá a la sala por la vereda de Corrientes."
+      },
+      "teatro_gran_rex": {
+        "name": "Teatro Gran Rex",
+        "x": 78,
+        "z": 107,
+        "guide_note": "Recorré las marquesinas encendidas y entrá a la sala por la vereda de Corrientes."
       }
     },
     "secrets": {

@@ -39,6 +39,9 @@ use ArgentinaCraft\Core\Build\Reserve;
 use ArgentinaCraft\Core\Build\Interiors;
 use ArgentinaCraft\Core\Build\ArchitecturalDetail;
 use ArgentinaCraft\Core\Build\Caminito;
+use ArgentinaCraft\Core\Build\Corrientes;
+use ArgentinaCraft\Core\Build\NightLighting;
+use ArgentinaCraft\Core\Entity\CityWalker;
 use ArgentinaCraft\Core\Build\Circuit;
 use ArgentinaCraft\Core\Build\PenaltyPitch;
 use pocketmine\entity\projectile\Snowball;
@@ -81,6 +84,10 @@ class Main extends PluginBase implements Listener {
     private bool $penaltyBuilding = false;
     private ?string $detailBuilding = null;
     private bool $caminitoBuilding = false;
+    private bool $corrientesBuilding = false;
+    private bool $nightLightingBuilding = false;
+    /** @var array<string, CityWalker> */
+    private array $pedestrians = [];
     /** @var array<int,array{shots:int,score:int,projectile:?Snowball,token:string}> */
     private array $penaltyRounds = [];
     private ?PortalManager $portals = null;
@@ -141,6 +148,8 @@ class Main extends PluginBase implements Listener {
             $this->refreshPenaltyPitch();
             $this->refreshArchitecturalDetail();
             $this->refreshCaminito();
+            $this->refreshCorrientes();
+            $this->refreshNightLighting();
         }), 20);
         $this->getScheduler()->scheduleRepeatingTask(new \pocketmine\scheduler\ClosureTask(function (): void {
             $this->refreshGuides();
@@ -151,6 +160,8 @@ class Main extends PluginBase implements Listener {
             $this->refreshPenaltyPitch();
             $this->refreshArchitecturalDetail();
             $this->refreshCaminito();
+            $this->refreshCorrientes();
+            $this->refreshNightLighting();
         }), 40);
         $this->getLogger()->info("ArgentinaCraft Core listo. Portales: " . ($this->portals?->count() ?? 0) . ", provincias: " . count(self::PROVINCES));
     }
@@ -252,7 +263,7 @@ class Main extends PluginBase implements Listener {
         foreach ($this->getServer()->getOnlinePlayers() as $player) {
             $this->endPenaltyRound($player);
         }
-        foreach (array_merge($this->guides, $this->wildlife) as $entity) {
+        foreach (array_merge($this->guides, $this->wildlife, $this->pedestrians) as $entity) {
             if (!$entity->isClosed()) {
                 $entity->close();
             }
@@ -1150,6 +1161,82 @@ class Main extends PluginBase implements Listener {
                 $this->db?->setMeta("caminito:v1", (string) $signs);
                 $this->getLogger()->info("Caminito listo: " . $signs . "/4 carteles");
             }, 1200);
+    }
+
+    private function refreshCorrientes(): void {
+        if ($this->db === null || $this->corrientesBuilding || $this->db->getMeta("caminito:v1") === null) {
+            return;
+        }
+        $world = $this->getServer()->getWorldManager()->getWorldByName("buenos_aires");
+        if ($world === null) {
+            return;
+        }
+        if ($this->db->getMeta("corrientes:v1") === null) {
+            $this->corrientesBuilding = true;
+            BuildRunner::start($this, $world, Corrientes::BOUNDS, Corrientes::ops(...),
+                function (bool $ok, string $reason) use ($world): void {
+                    $this->corrientesBuilding = false;
+                    if (!$ok) {
+                        $this->getLogger()->error("Calle Corrientes: " . $reason);
+                        return;
+                    }
+                    $y = $world->getSpawnLocation()->getFloorY();
+                    $signs = 0;
+                    foreach ([[43, 108, "Corrientes", "Teatros"], [58, 108, "Teatro Ópera", "Entrada"],
+                        [76, 107, "Gran Rex", "Entrada"]] as [$x, $z, $title, $detail]) {
+                        if (Wayfinding::placeSign($world, $x, $y, $z, $title, $detail)) {
+                            $signs++;
+                        }
+                    }
+                    $world->save(true);
+                    $this->db?->setMeta("corrientes:v1", (string) $signs);
+                    $this->getLogger()->info("Calle Corrientes lista: " . $signs . "/3 carteles");
+                }, 1000);
+            return;
+        }
+
+        $y = $world->getSpawnLocation()->getFloorY();
+        foreach ([[48, 107, 45, 61, "b24e64"], [83, 108, 81, 92, "315e83"], [-42, 107, -45, -25, "8d633b"],
+            [68, 107, 63, 75, "216252"], [94, 106, 88, 98, "6953a4"]] as $index => [$x, $z, $west, $east, $uniform]) {
+            $key = "corrientes:" . $index;
+            if ((isset($this->pedestrians[$key]) && !$this->pedestrians[$key]->isClosed())
+                || !$world->isChunkLoaded($x >> 4, $z >> 4)) {
+                continue;
+            }
+            $walker = new CityWalker(new Location($x + 0.5, $y, $z + 0.5, $world, 270, 0), $key, $uniform, $west, $east);
+            $this->pedestrians[$key] = $walker;
+            $walker->spawnToAll();
+            $this->getLogger()->debug("Peatón disponible: " . $key);
+        }
+    }
+
+    private function refreshNightLighting(): void {
+        if ($this->db === null || $this->nightLightingBuilding || $this->corrientesBuilding
+            || $this->db->getMeta("corrientes:v1") === null) {
+            return;
+        }
+        foreach (NightLighting::BOUNDS as $name => $bounds) {
+            if ($this->db->getMeta("built:" . $name) === null || $this->db->getMeta("night-lighting:v1:" . $name) !== null
+                || ($name !== "hub" && $this->db->getMeta("architectural-detail:v1:" . $name) !== "ready")) {
+                continue;
+            }
+            $world = $this->getServer()->getWorldManager()->getWorldByName($name);
+            if ($world === null) {
+                continue;
+            }
+            $this->nightLightingBuilding = true;
+            BuildRunner::start($this, $world, $bounds, static fn(int $g): \Generator => NightLighting::ops($name, $g),
+                function (bool $ok, string $reason) use ($name): void {
+                    $this->nightLightingBuilding = false;
+                    if (!$ok) {
+                        $this->getLogger()->error("Iluminación de " . $name . ": " . $reason);
+                        return;
+                    }
+                    $this->db?->setMeta("night-lighting:v1:" . $name, "ready");
+                    $this->getLogger()->info("Iluminación de " . $name . ": lista");
+                }, 300);
+            return;
+        }
     }
 
     private function isAtExhibit(Position $position, array $exhibit): bool {

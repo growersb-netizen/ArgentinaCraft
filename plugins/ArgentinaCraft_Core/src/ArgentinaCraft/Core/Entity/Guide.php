@@ -70,7 +70,7 @@ final class Guide extends Human implements NeverSavedWithChunkEntity {
     }
 
     /** Textura RGBA original de 64 × 64 con chaqueta del color de cada provincia. */
-    private static function skinData(string $uniform): string {
+    public static function skinData(string $uniform): string {
         $skin = str_repeat("\0", 64 * 64 * 4);
         $paint = static function (int $x, int $y, int $w, int $h, string $color) use (&$skin): void {
             $row = str_repeat(hex2bin($color) . "\xff", $w);

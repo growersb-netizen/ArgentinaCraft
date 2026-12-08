@@ -25,6 +25,10 @@ final class BuildTask extends Task {
             for ($i = 0; $i < $this->perTick && $this->ops->valid(); $i++) {
                 [$x, $y, $z, $block] = $this->ops->current();
                 $this->world->setBlockAt($x, $y, $z, $block, false);
+                if ($block->getLightLevel() > 0) {
+                    // Bulk builds suppress neighbor updates, including light recalculation.
+                    $this->world->updateAllLight($x, $y, $z);
+                }
                 $this->count++;
                 $this->ops->next();
             }
