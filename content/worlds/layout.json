@@ -174,7 +174,54 @@
     "reserve": {
       "name": "Monte pampeano",
       "species": "chicken"
-    }
+    },
+    "exhibits": [
+      {
+        "id": "casa_mayo",
+        "title": "Sala de Mayo",
+        "x": 8,
+        "z": -24,
+        "height": 2,
+        "fact": "La Plaza de Mayo fue escenario de la Revolución de Mayo de 1810. Mirá el piso de la sala y salí a buscar la pirámide en la plaza.",
+        "question": "¿En qué año fue la Revolución de Mayo?",
+        "options": [
+          "1936",
+          "1810",
+          "1492"
+        ],
+        "answer": 1
+      },
+      {
+        "id": "taller_boca",
+        "title": "Taller de La Boca",
+        "x": -78,
+        "z": 29,
+        "height": 2,
+        "fact": "Las casas de chapa pintadas de colores son parte de la identidad de Caminito. Entrá al taller y mirá la mesa de trabajo.",
+        "question": "¿Qué material se asocia a esas fachadas?",
+        "options": [
+          "Chapa",
+          "Hielo",
+          "Mármol"
+        ],
+        "answer": 0
+      },
+      {
+        "id": "cancha_boca",
+        "title": "La cancha",
+        "x": 89,
+        "z": 49,
+        "height": 1,
+        "fact": "El pasillo norte conecta la calle con la cancha. Las franjas claras y oscuras ayudan a leer el césped desde la tribuna.",
+        "question": "¿Qué marca la línea blanca que cruza la cancha?",
+        "options": [
+          "La entrada del estadio",
+          "La altura de las tribunas",
+          "La mitad de la cancha"
+        ],
+        "answer": 2
+      }
+    ]
   },
   "libre": {
     "spawn": [
@@ -224,6 +271,12 @@
           -20
         ],
         "guide_note": "El conjunto histórico incluye edificios vinculados a la Universidad de Córdoba. Buscá el arco de entrada y las ventanas de la fachada."
+      },
+      "estacion_lago": {
+        "name": "Estación del lago",
+        "x": 67,
+        "z": 27,
+        "guide_note": "Entrá y tocá el cartel de la exposición para descubrir esta parada."
       }
     },
     "npcs": [
@@ -260,7 +313,39 @@
     "reserve": {
       "name": "Cantera serrana",
       "species": "sheep"
-    }
+    },
+    "exhibits": [
+      {
+        "id": "archivo",
+        "title": "Archivo colonial",
+        "x": 2,
+        "z": -30,
+        "height": 2,
+        "fact": "La Manzana Jesuítica está vinculada con la historia de la Universidad de Córdoba. Recorré los estantes y encontrá el escritorio.",
+        "question": "¿Con qué institución está vinculada la Manzana Jesuítica?",
+        "options": [
+          "Un estadio",
+          "La universidad",
+          "Un puerto"
+        ],
+        "answer": 1
+      },
+      {
+        "id": "muelle",
+        "title": "Estación del lago",
+        "x": 67,
+        "z": 20,
+        "height": 1,
+        "fact": "El San Roque es un embalse. El muelle permite acercarse a la orilla y mirar la diferencia entre arena y agua.",
+        "question": "¿Qué tipo de lago es el San Roque?",
+        "options": [
+          "Un embalse",
+          "Un lago de lava",
+          "Una laguna costera"
+        ],
+        "answer": 0
+      }
+    ]
   },
   "mendoza": {
     "spawn": [
@@ -303,6 +388,12 @@
           -18
         ],
         "guide_note": "En una bodega se procesan y almacenan productos de la vid. En el mapa, la entrada está del lado del sendero."
+      },
+      "refugio_andino": {
+        "name": "Refugio andino",
+        "x": -109,
+        "z": -44,
+        "guide_note": "Entrá y tocá el cartel de la exposición para descubrir esta parada."
       }
     },
     "npcs": [
@@ -330,7 +421,39 @@
     "reserve": {
       "name": "Puesto andino",
       "species": "llama"
-    }
+    },
+    "exhibits": [
+      {
+        "id": "sala_bodega",
+        "title": "Sala de barricas",
+        "x": -2,
+        "z": -29,
+        "height": 2,
+        "fact": "Las barricas sirven para almacenar productos de la vid. Mirá cómo quedan apiladas contra la pared para dejar libre el pasillo.",
+        "question": "¿Qué se cultiva en un viñedo?",
+        "options": [
+          "Maíz",
+          "Arroz",
+          "Vid"
+        ],
+        "answer": 2
+      },
+      {
+        "id": "refugio",
+        "title": "Refugio andino",
+        "x": -109,
+        "z": -52,
+        "height": 1,
+        "fact": "Los refugios de montaña ofrecen resguardo del frío y el viento. Seguí las luces para volver a la ruta principal.",
+        "question": "¿Para qué se usa un refugio de montaña?",
+        "options": [
+          "Para resguardarse",
+          "Como pista de aterrizaje",
+          "Como faro marítimo"
+        ],
+        "answer": 0
+      }
+    ]
   },
   "misiones": {
     "spawn": [
@@ -353,6 +476,12 @@
           88
         ],
         "guide_note": "Las cataratas están sobre el río Iguazú, en la frontera entre Argentina y Brasil. Mirá las caídas de agua desde el mirador antes de acercarte a la orilla."
+      },
+      "centro_selva": {
+        "name": "Estación de selva",
+        "x": 0,
+        "z": 65,
+        "guide_note": "Entrá y tocá el cartel de la exposición para descubrir esta parada."
       }
     },
     "npcs": [
@@ -380,6 +509,38 @@
     "reserve": {
       "name": "Claro misionero",
       "species": "rabbit"
-    }
+    },
+    "exhibits": [
+      {
+        "id": "guardaparque",
+        "title": "Estación de selva",
+        "x": -1,
+        "z": 59,
+        "height": 1,
+        "fact": "Los guardaparques protegen la fauna y orientan a los visitantes. El sendero marcado ayuda a cuidar las plantas alrededor.",
+        "question": "¿Cómo cuidás la vegetación durante una visita?",
+        "options": [
+          "Cortando plantas",
+          "Siguiendo el sendero",
+          "Haciendo atajos"
+        ],
+        "answer": 1
+      },
+      {
+        "id": "pasarela",
+        "title": "Pasarela del río",
+        "x": 1,
+        "z": 92,
+        "height": 3,
+        "fact": "La pasarela te permite mirar el río desde arriba. En el Iguazú, el agua une dos países.",
+        "question": "¿Entre qué países están las cataratas?",
+        "options": [
+          "Argentina y Uruguay",
+          "Argentina y Chile",
+          "Argentina y Brasil"
+        ],
+        "answer": 2
+      }
+    ]
   }
 }

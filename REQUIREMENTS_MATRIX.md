@@ -117,3 +117,10 @@ Economía: ya no se pagan monedas por teletransportarse; las pagan misiones y lo
 - El menú y los guías permiten viajar a cuatro zonas de supervivencia en los mismos mundos de las provincias. Cada zona incorpora árboles talables, depósitos de piedra y carbón, fauna que suelta recursos y terreno editable para fabricar y construir sin misión.
 - Se activa supervivencia al entrar y aventura al salir. Las plazas, monumentos, bordes y animales de observación conservan su protección. Las zonas tienen cartel para volver a la plaza o al HUB.
 - Las zonas se construyen una sola vez y el terreno no se repone automáticamente. Los animales de supervivencia pueden reaparecer tras un intervalo. Las pruebas aisladas comprobaron bloques de madera, piedra y carbón en las cuatro provincias antes y después de reiniciar, y los cuatro carteles de regreso. Pasaron 132 comprobaciones de lógica. Quedan por probar la recolección, el combate y los cambios de modo con un jugador Bedrock real.
+
+## Recorrido con interiores y exposiciones
+
+- La Casa Rosada tiene hall y sala de exhibición, dos casas de Caminito están amuebladas, catorce edificios de la avenida tienen planta baja con acceso y se despejó el túnel hasta la cancha de La Bombonera.
+- En Córdoba se amuebló el archivo jesuítico y se agregó una estación con muelle en el San Roque. En Mendoza hay una sala de barricas y un refugio en la cara oeste de la montaña unido a un sendero iluminado. En Misiones hay una estación de selva y una pasarela hacia el mirador.
+- Nueve exposiciones se abren tocando sus carteles. Cada una tiene una explicación, una pregunta y recompensa de una sola vez. El pasaporte muestra cuántas se visitaron.
+- Pasaron 143 comprobaciones automatizadas. En Axolotl-PM verifiqué nueve carteles físicos, catorce puertas de la avenida y muebles detrás de cada entrada. En una copia existente se aplicó la mejora sin reiniciar la generación de los mundos. La prueba con cliente Bedrock de los recorridos, la visibilidad y las exposiciones sigue pendiente.

@@ -9,6 +9,9 @@ require $src . "Quest/Catalog.php";
 require $src . "Quest/Engine.php";
 require $src . "Build/Workshop.php";
 require $src . "Build/Reserve.php";
+require $src . "Build/Interiors.php";
+
+use ArgentinaCraft\Core\Build\Interiors;
 
 use ArgentinaCraft\Core\Build\Reserve;
 
@@ -231,6 +234,23 @@ check("entrada de supervivencia dentro de la zona", Reserve::contains(...Reserve
 check("la plaza queda fuera de supervivencia", !Reserve::contains(0, 8));
 check("el borde de la zona no se puede editar", Reserve::contains(144, 2) && !Reserve::interior(144, 2));
 check("la cantera está dentro de la zona editable", Reserve::interior(167, -6));
+
+$exhibitCount = 0;
+foreach (Interiors::BOUNDS as $name => $bounds) {
+    $ids = [];
+    foreach ($layout[$name]["exhibits"] as $exhibit) {
+        $exhibitCount++;
+        $id = $exhibit["id"];
+        check("exposición válida " . $id, !isset($ids[$id])
+            && Reserve::contains($exhibit["x"], $exhibit["z"], $bounds)
+            && count(array_unique($exhibit["options"])) === 3
+            && isset($exhibit["options"][$exhibit["answer"]]));
+        $ids[$id] = true;
+    }
+}
+check("nueve exposiciones publicadas", $exhibitCount === 9);
+check("una exposición no paga dos veces", $db->award($R, 12, "Sala de Mayo", "exhibit:buenos_aires:casa_mayo")
+    && !$db->award($R, 12, "Sala de Mayo", "exhibit:buenos_aires:casa_mayo"));
 
 $db->close();
 foreach ([$f, "$f-wal", "$f-shm"] as $x) { @unlink($x); }

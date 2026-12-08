@@ -36,6 +36,7 @@ use ArgentinaCraft\Core\Build\Wayfinding;
 use ArgentinaCraft\Core\Build\VisitorStation;
 use ArgentinaCraft\Core\Build\Workshop;
 use ArgentinaCraft\Core\Build\Reserve;
+use ArgentinaCraft\Core\Build\Interiors;
 use pocketmine\entity\Entity;
 use pocketmine\block\tile\Sign;
 use ArgentinaCraft\Core\Entity\Guide;
@@ -64,6 +65,7 @@ class Main extends PluginBase implements Listener {
     private array $workshopRequests = [];
     private array $reserveRespawn = [];
     private ?string $reserveBuilding = null;
+    private ?string $interiorsBuilding = null;
     private ?PortalManager $portals = null;
     private ?Catalog $catalog = null;
     private ?Engine $engine = null;
@@ -117,11 +119,13 @@ class Main extends PluginBase implements Listener {
             $this->refreshGuides(true);
             $this->refreshWildlife(true);
             $this->refreshReserves();
+            $this->refreshInteriors();
         }), 20);
         $this->getScheduler()->scheduleRepeatingTask(new \pocketmine\scheduler\ClosureTask(function (): void {
             $this->refreshGuides();
             $this->refreshWildlife();
             $this->refreshReserves();
+            $this->refreshInteriors();
         }), 40);
         $this->getLogger()->info("ArgentinaCraft Core listo. Portales: " . ($this->portals?->count() ?? 0) . ", provincias: " . count(self::PROVINCES));
     }
@@ -357,6 +361,16 @@ class Main extends PluginBase implements Listener {
         $name = $world->getFolderName();
         $p = $e->getBlock()->getPosition();
         $tile = $world->getTile($p);
+        if ($tile instanceof Sign && $this->db?->getMeta("interiors:v1:" . $name) === "ready") {
+            foreach ($this->layout[$name]["exhibits"] ?? [] as $exhibit) {
+                if ($this->isAtExhibit($p, $exhibit)
+                    && $tile->getText()->getLines() === Wayfinding::signLines($exhibit["title"], "Tocá para ver")) {
+                    $e->cancel();
+                    $this->showExhibit($player, $name, $exhibit);
+                    return;
+                }
+            }
+        }
         if ($tile instanceof Sign && $this->inReserve($p)
             && $p->getFloorX() === Reserve::BOUNDS[0] && $p->getFloorZ() === Reserve::ENTRY[1] + 2
             && $tile->getText()->getLines() === Wayfinding::signLines("Supervivencia", "Talá y miná")) {
@@ -668,6 +682,77 @@ class Main extends PluginBase implements Listener {
             }));
     }
 
+    private function refreshInteriors(): void {
+        if ($this->db === null || $this->interiorsBuilding !== null || $this->reserveBuilding !== null) {
+            return;
+        }
+        foreach (Interiors::BOUNDS as $name => $bounds) {
+            if ($this->db->getMeta("built:" . $name) === null || $this->db->getMeta("interiors:v1:" . $name) !== null) {
+                continue;
+            }
+            $world = $this->getServer()->getWorldManager()->getWorldByName($name);
+            if ($world === null) {
+                continue;
+            }
+            $this->interiorsBuilding = $name;
+            BuildRunner::start($this, $world, $bounds, static fn(int $g): \Generator => Interiors::ops($name, $g),
+                function (bool $ok, string $reason) use ($world, $name): void {
+                    $this->interiorsBuilding = null;
+                    if (!$ok) {
+                        $this->getLogger()->error("Interior " . $name . ": " . $reason);
+                        return;
+                    }
+                    $ground = $world->getSpawnLocation()->getFloorY() - 1;
+                    $exhibits = $this->layout[$name]["exhibits"];
+                    $count = 0;
+                    foreach ($exhibits as $exhibit) {
+                        if (Wayfinding::placeSign($world, $exhibit["x"], $ground + $exhibit["height"], $exhibit["z"],
+                            $exhibit["title"], "Tocá para ver")) {
+                            $count++;
+                        }
+                    }
+                    $world->save(true);
+                    $this->db?->setMeta("interiors:v1:" . $name, $count === count($exhibits) ? "ready" : "partial");
+                    $this->getLogger()->info("Interiores de " . $name . ": " . $count . "/" . count($exhibits) . " exposiciones.");
+                }, 1500);
+            return;
+        }
+    }
+
+    private function isAtExhibit(Position $position, array $exhibit): bool {
+        $ground = $position->getWorld()->getSpawnLocation()->getFloorY() - 1;
+        return $position->getFloorX() === $exhibit["x"] && $position->getFloorZ() === $exhibit["z"]
+            && $position->getFloorY() === $ground + $exhibit["height"];
+    }
+
+    private function showExhibit(Player $player, string $worldName, array $exhibit): void {
+        $question = $exhibit["fact"] . "\n\n" . $exhibit["question"];
+        $options = array_merge($exhibit["options"], ["Cerrar"]);
+        $player->sendForm(new SimpleForm($exhibit["title"], $question, $options,
+            function (Player $p, int $choice) use ($worldName, $exhibit): void {
+                $position = $p->getPosition();
+                $floor = $position->getWorld()->getSpawnLocation()->getFloorY() - 1;
+                $plaque = new Vector3($exhibit["x"] + 0.5, $floor + $exhibit["height"], $exhibit["z"] + 0.5);
+                if ($position->getWorld()->getFolderName() !== $worldName || $position->distanceSquared($plaque) > 36
+                    || !isset($exhibit["options"][$choice]) || $this->db === null) {
+                    return;
+                }
+                if ($choice !== $exhibit["answer"]) {
+                    $this->infoForm($p, "Probá otra vez", [$exhibit["fact"], "Tocá el cartel para volver a intentar."]);
+                    return;
+                }
+                $id = PlayerId::of($p);
+                $ref = "exhibit:" . $worldName . ":" . $exhibit["id"];
+                $paid = $this->db->award($id, 12, $exhibit["title"], $ref);
+                $this->db->finishQuest($id, $ref);
+                if ($paid) {
+                    $this->celebrateDiscovery($p);
+                }
+                $this->infoForm($p, "¡Descubrimiento registrado!", [$exhibit["title"],
+                    $paid ? "Ganaste 12 monedas. Tu visita quedó en el pasaporte." : "Ya registraste esta exposición."]);
+            }));
+    }
+
     private function celebrateDiscovery(Player $player): void {
         $center = $player->getPosition();
         $blue = new DustParticle(new Color(116, 199, 244));
@@ -930,6 +1015,17 @@ class Main extends PluginBase implements Listener {
                 };
             }
         }
+        $visited = 0;
+        $total = 0;
+        foreach ($this->layout as $world => $layout) {
+            foreach (is_array($layout) ? ($layout["exhibits"] ?? []) : [] as $exhibit) {
+                $total++;
+                if ($this->db?->questDone($id, "exhibit:" . $world . ":" . $exhibit["id"])) {
+                    $visited++;
+                }
+            }
+        }
+        $lines[] = TF::AQUA . "Exposiciones: " . $visited . " de " . $total;
         $lines[] = TF::GOLD . "Monedas: " . ($this->db?->coins($id) ?? 0);
         return $lines;
     }
