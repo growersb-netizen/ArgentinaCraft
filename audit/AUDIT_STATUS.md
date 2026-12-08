@@ -106,3 +106,8 @@ SHA `cd0f10e1f9b05ac4d43bfa93cb405435d96d0304`, comparado con `0e7db7a`. La matr
 - **AC-15 P0, abierto.** El estado de proyecto registra el error Terracotta / InitialConnection-149 en Android 1.26.66 y acceso HTTP al VPS reportado desde el celular. HTTP acredita alcance TCP para esa prueba. Sigue pendiente correlacionar el intento UDP con una consulta externa simultánea y validar una sesión autenticada desde el dispositivo físico de Noah. La observación local de que falta WebRTC no verifica por sí sola el transporte activo del VPS ni la causa del fallo.
 
 Próxima comparación desde `cd0f10e1f9b05ac4d43bfa93cb405435d96d0304`.
+
+
+### Seguimiento de AC-15 — Ingreso confirmado
+
+Informe de cierre del 2026-12-08 aportado por el usuario. La prueba coordinada registró señalización TCP/25565 y tráfico bidireccional UDP/19132. El participante confirmó el ingreso desde el celular por datos móviles y el viaje a Mendoza. El informe verifica Xbox auth, whitelist y ausencia de privilegios de operador para la cuenta probada. **AC-15 cerrado para el entorno y cliente probados**. Las pruebas de ingreso de una cuenta excluida, restauración completa y recorrido integral continúan pendientes. La versión posterior de gameplay se publicó separadamente en `feature/complete-worlds` (`75b6b2f`); la rama de Claude conserva su SHA de auditoría.
