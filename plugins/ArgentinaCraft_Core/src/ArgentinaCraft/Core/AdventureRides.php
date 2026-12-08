@@ -8,6 +8,7 @@ use ArgentinaCraft\Core\Build\AdventureSites;
 use ArgentinaCraft\Core\Entity\AttractionActor;
 use ArgentinaCraft\Core\Entity\Kart;
 use pocketmine\entity\Location;
+use pocketmine\network\mcpe\protocol\PlayerAuthInputPacket;
 use pocketmine\network\mcpe\protocol\SetActorLinkPacket;
 use pocketmine\network\mcpe\protocol\types\entity\EntityLink;
 use pocketmine\player\Player;
@@ -54,8 +55,25 @@ final class AdventureRides {
             "player" => $player, "world" => $world, "ride" => $ride, "route" => $route, "actors" => $actors,
             "progress" => 0.0, "tick" => 0, "scares" => [],
         ];
-        $player->sendTip($ride === "kart" ? "Mirá hacia la próxima curva para acelerar. Agachate para salir."
-            : "Agachate para bajarte.");
+        if ($ride === "kart") {
+            $this->sessions[$player->getId()]["driving"] = new KartDriving($start->x, $start->z, $start->yaw);
+            $player->sendMessage("Karting · Adelante para acelerar, atrás para frenar, izquierda y derecha para doblar. Agachate para salir.");
+        } else {
+            $player->sendTip("Agachate para bajarte.");
+        }
+    }
+
+    public function kartInput(Player $player, PlayerAuthInputPacket $packet): void {
+        $id = $player->getId();
+        if (!isset($this->sessions[$id]["driving"])) {
+            return;
+        }
+        $steer = $packet->getMoveVecX();
+        $pedal = $packet->getMoveVecZ();
+        if (is_finite($steer) && is_finite($pedal)) {
+            $this->sessions[$id]["input"] = [max(-1.0, min(1.0, $steer)), max(-1.0, min(1.0, $pedal)),
+                $this->sessions[$id]["tick"]];
+        }
     }
 
     public function tick(): void {
@@ -79,23 +97,34 @@ final class AdventureRides {
             $end = count($route) - 1;
             $progress = $session["progress"];
             $at = $this->location($world, $ride, $route, $progress);
+            $driving = $session["driving"] ?? null;
+            if ($driving !== null) {
+                $at->x = $driving->x;
+                $at->z = $driving->z;
+            }
             if ($player->getPosition()->distanceSquared($at) > 36) {
                 $this->finish($id, false);
                 unset($session);
                 continue;
             }
-            $facing = cos(deg2rad($player->getLocation()->yaw - $at->yaw));
-            $speed = match ($ride) {
-                "kart" => 0.24 + 0.54 * max(0, $facing),
-                "coaster" => 0.62,
-                "wheel" => 0.23,
-                "carousel" => 0.47,
-                default => 0.40,
-            };
-            $progress = min($end, $progress + $speed);
+            if ($driving !== null) {
+                [$steer, $pedal, $inputTick] = $session["input"] ?? [0.0, 0.0, -100];
+                $driving->step($route, $tick - $inputTick <= 4 ? $steer : 0.0, $tick - $inputTick <= 4 ? $pedal : 0.0);
+                $progress = $driving->progress;
+                $at = new Location($driving->x, $at->y, $driving->z, $world, $driving->heading, 0);
+            } else {
+                $speed = match ($ride) {
+                    "coaster" => 0.62,
+                    "wheel" => 0.23,
+                    "carousel" => 0.47,
+                    default => 0.40,
+                };
+                $progress = min($end, $progress + $speed);
+                $at = $this->location($world, $ride, $route, $progress);
+            }
             $session["progress"] = $progress;
-            $at = $this->location($world, $ride, $route, $progress);
-            if (!$player->teleport($at, $ride === "kart" ? $player->getLocation()->yaw : $at->yaw, $player->getLocation()->pitch)) {
+            // Leave the kart unmounted for its driver so Bedrock sends normal movement inputs.
+            if (!$player->teleport($at, $at->yaw, $player->getLocation()->pitch)) {
                 $this->finish($id, true);
                 unset($session);
                 continue;
@@ -106,7 +135,7 @@ final class AdventureRides {
                     continue;
                 }
                 $other = $i === 0 ? $progress : $this->otherProgress($ride, $i, $ride === "kart" ? $tick : $progress, $end);
-                $vehicleAt = $this->location($world, $ride, $route, $other);
+                $vehicleAt = $i === 0 ? $at : $this->location($world, $ride, $route, $other);
                 if ($ride === "kart" && $i > 0) {
                     $lane = [-0.0, -1.55, 1.55, 0.75][$i];
                     $vehicleAt->x += cos(deg2rad($vehicleAt->yaw)) * $lane;
@@ -118,7 +147,7 @@ final class AdventureRides {
                     $rank++;
                 }
             }
-            if ($tick === 2 || $tick % 20 === 0) {
+            if ($driving === null && ($tick === 2 || $tick % 20 === 0)) {
                 $this->link($player, $session["actors"][0], EntityLink::TYPE_RIDER);
             }
             if ($ride === "ghost") {
@@ -196,7 +225,7 @@ final class AdventureRides {
         }
         unset($this->sessions[$id]);
         $player = $session["player"];
-        if ($player->isConnected()) {
+        if ($player->isConnected() && $session["ride"] !== "kart") {
             $this->link($player, $session["actors"][0], EntityLink::TYPE_REMOVE);
         }
         foreach (array_merge($session["actors"], $session["scares"]) as $actor) {

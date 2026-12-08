@@ -11,6 +11,8 @@ namespace ArgentinaCraft\Core;
 
 use pocketmine\plugin\PluginBase;
 use pocketmine\event\Listener;
+use pocketmine\event\server\DataPacketReceiveEvent;
+use pocketmine\network\mcpe\protocol\PlayerAuthInputPacket;
 use pocketmine\event\player\PlayerJoinEvent;
 use pocketmine\event\player\PlayerQuitEvent;
 use pocketmine\event\player\PlayerMoveEvent;
@@ -345,6 +347,14 @@ class Main extends PluginBase implements Listener {
         if ($entity instanceof Player && isset($this->activeCircuits[$entity->getId()])) {
             unset($this->activeCircuits[$entity->getId()]);
             $entity->sendTip("Circuito interrumpido por el viaje");
+        }
+    }
+
+    public function onKartInput(DataPacketReceiveEvent $event): void {
+        $packet = $event->getPacket();
+        $player = $event->getOrigin()->getPlayer();
+        if ($player !== null && $packet instanceof PlayerAuthInputPacket) {
+            $this->rides->kartInput($player, $packet);
         }
     }
 
