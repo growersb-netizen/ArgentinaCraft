@@ -77,8 +77,12 @@
     "npcs": [
       {
         "id": "hub_guide_main",
+        "name": "Luz, guía del HUB",
         "x": 0,
-        "z": 6
+        "z": 6,
+        "uniform": "287abb",
+        "greeting": "¡Bienvenido! Los portales de colores te llevan a las cuatro provincias.",
+        "tip": "Hablá con los otros guías y volvé a verme para recibir tu título."
       }
     ]
   },
@@ -139,7 +143,18 @@
         "z": -30,
         "radius": 4
       }
-    }
+    },
+    "npcs": [
+      {
+        "id": "ba_guide",
+        "name": "Tango, guía de Buenos Aires",
+        "x": 3,
+        "z": 8,
+        "uniform": "b84d2d",
+        "greeting": "La ciudad tiene lugares para explorar de punta a punta, desde el Obelisco hasta La Boca.",
+        "tip": "Dicen que alguien dejó una estatua con forma de mate. Buscá lejos de la plaza."
+      }
+    ]
   },
   "libre": {
     "spawn": [
@@ -187,7 +202,18 @@
           -20
         ]
       }
-    }
+    },
+    "npcs": [
+      {
+        "id": "cba_guide",
+        "name": "Sol, guía de Córdoba",
+        "x": 3,
+        "z": 8,
+        "uniform": "cb8020",
+        "greeting": "En las sierras podés subir saltando de un escalón al otro.",
+        "tip": "La luz de la cima marca el final del ascenso. También podés visitar el lago San Roque."
+      }
+    ]
   },
   "mendoza": {
     "spawn": [
@@ -228,7 +254,18 @@
           -18
         ]
       }
-    }
+    },
+    "npcs": [
+      {
+        "id": "mza_guide",
+        "name": "Cumbre, guía de Mendoza",
+        "x": 3,
+        "z": 8,
+        "uniform": "794aa6",
+        "greeting": "Desde los viñedos se ven las montañas de los Andes.",
+        "tip": "Para completar el desafío, subí por los escalones hasta la parte nevada."
+      }
+    ]
   },
   "misiones": {
     "spawn": [
@@ -251,6 +288,17 @@
           88
         ]
       }
-    }
+    },
+    "npcs": [
+      {
+        "id": "mis_guide",
+        "name": "Yacaré, guía de Misiones",
+        "x": 3,
+        "z": 8,
+        "uniform": "317e47",
+        "greeting": "La tierra colorada te lleva al mirador de las Cataratas del Iguazú.",
+        "tip": "Seguí caminando por la selva y sumá distancia para el desafío de los 500 bloques."
+      }
+    ]
   }
 }

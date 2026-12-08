@@ -141,6 +141,22 @@
         "achievement": "mate_secret_found",
         "title": "§2Mateador"
       }
+    },
+    {
+      "id": "ba_guide_visit",
+      "name": "Conocé a Tango",
+      "category": "tour",
+      "steps": [
+        {
+          "id": "talk",
+          "type": "talk_to_npc",
+          "npc_id": "ba_guide",
+          "description": "Hablar con Tango, guía de Buenos Aires cerca de la llegada"
+        }
+      ],
+      "rewards": {
+        "coins": 10
+      }
     }
   ]
 }

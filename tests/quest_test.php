@@ -25,7 +25,7 @@ $cat = new Catalog($docs, $ach, $layout);
 check("el contenido real no tiene errores de validación", $cat->errors() === []);
 if ($cat->errors() !== []) { print_r($cat->errors()); }
 check("misiones de Buenos Aires disponibles", $cat->isAvailable("ba_welcome") && $cat->isAvailable("ba_obelisco") && $cat->isAvailable("ba_explorer") && $cat->isAvailable("ba_hidden_mate"));
-check("las 15 misiones están disponibles (4 provincias construidas)", count(array_filter(array_keys($cat->quests()), fn($id) => $cat->isAvailable($id))) === 15);
+check("las 21 misiones están disponibles (HUB y cuatro provincias)", count(array_filter(array_keys($cat->quests()), fn($id) => $cat->isAvailable($id))) === 21);
 $noCba = $layout; unset($noCba["cordoba"]);
 $catNo = new Catalog($docs, $ach, $noCba);
 check("provincia sin construir: sus misiones NO disponibles", !$catNo->isAvailable("cba_sierras") && $catNo->isAvailable("mza_andes"));
@@ -154,6 +154,9 @@ check("fecha de Buenos Aires con formato válido", preg_match('/^\d{4}-\d{2}-\d{
 $R = "500";
 $db->touchPlayer($R, "Explorador");
 $eng->onJoin($R);
+$eng->onNpcTalk($R, "hub_guide_main", "mendoza");
+check("el diálogo desde otro mundo no acredita la visita", !$db->questDone($R, "hub_guide_main_visit"));
+check("la vuelta por Argentina exige las cinco visitas", !array_filter($eng->active($R), fn($q) => $q["id"] === "argentina_guided_tour"));
 for ($pass = 0; $pass < 10; $pass++) {
     foreach ($eng->active($R) as $quest) {
         $step = $eng->currentStep($R, $quest["id"]);
@@ -174,6 +177,9 @@ for ($pass = 0; $pass < 10; $pass++) {
                     $eng->onWalk($R, $step["world"], 0.5);
                 }
                 break;
+            case "talk_to_npc":
+                $eng->onNpcTalk($R, $step["npc"], $step["world"]);
+                break;
             case "claim":
                 $eng->onJoin($R);
                 break;
@@ -184,9 +190,13 @@ foreach ($cat->quests() as $id => $quest) {
     check("recorrido completo del catálogo: " . $id, $db->questDone($R, $id));
 }
 
+$balance = $db->coins($R);
+$eng->onNpcTalk($R, "hub_guide_main", "hub");
+check("repetir el diálogo final no paga de nuevo", $db->coins($R) === $balance);
+
 $rewards = $eng->passportRewards($R);
 check("experiencia turística de las misiones: 255", $rewards["experience"] === 255);
-check("títulos del catálogo reflejados en pasaporte", $rewards["titles"] === ["Explorador Porteño", "Mateador"]);
+check("títulos del catálogo reflejados en pasaporte", $rewards["titles"] === ["Explorador Porteño", "Mateador", "Embajador de ArgentinaCraft"]);
 check("sellos turísticos reflejados en pasaporte", $rewards["stamps"] === ["obelisco", "iguazu"]);
 
 $db->close();

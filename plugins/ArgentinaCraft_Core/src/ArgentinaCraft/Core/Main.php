@@ -33,6 +33,11 @@ use pocketmine\world\Position;
 use ArgentinaCraft\Core\Build\BuildRunner;
 use ArgentinaCraft\Core\Build\HubBlueprint;
 use ArgentinaCraft\Core\Build\Wayfinding;
+use ArgentinaCraft\Core\Entity\Guide;
+use pocketmine\entity\Location;
+use pocketmine\block\VanillaBlocks;
+use pocketmine\color\Color;
+use pocketmine\world\particle\DustParticle;
 use ArgentinaCraft\Core\Build\BuenosAiresBlueprint;
 use ArgentinaCraft\Core\Build\ProvinceBlueprints;
 use ArgentinaCraft\Core\Portal\PortalManager;
@@ -44,6 +49,8 @@ use ArgentinaCraft\Core\Storage\PlayerId;
 class Main extends PluginBase implements Listener {
 
     private ?Database $db = null;
+    /** @var array<string, Guide> */
+    private array $guides = [];
     private ?PortalManager $portals = null;
     private ?Catalog $catalog = null;
     private ?Engine $engine = null;
@@ -92,7 +99,11 @@ class Main extends PluginBase implements Listener {
         $this->ensureWorld("libre");
         $this->getScheduler()->scheduleDelayedTask(new \pocketmine\scheduler\ClosureTask(function (): void {
             $this->autoBuild();
+            $this->refreshGuides(true);
         }), 20);
+        $this->getScheduler()->scheduleRepeatingTask(new \pocketmine\scheduler\ClosureTask(function (): void {
+            $this->refreshGuides();
+        }), 40);
         $this->getLogger()->info("ArgentinaCraft Core listo. Portales: " . ($this->portals?->count() ?? 0) . ", provincias: " . count(self::PROVINCES));
     }
 
@@ -109,7 +120,7 @@ class Main extends PluginBase implements Listener {
 
     private function loadQuests(): void {
         $docs = [];
-        foreach (array_keys(self::PROVINCES) as $prov) {
+        foreach (array_merge(["hub"], array_keys(self::PROVINCES)) as $prov) {
             $doc = $this->readJson("content/quests/$prov/quests.json");
             if ($doc !== null) {
                 $docs[$prov] = $doc;
@@ -174,6 +185,12 @@ class Main extends PluginBase implements Listener {
     }
 
     public function onDisable(): void {
+        foreach ($this->guides as $guide) {
+            if (!$guide->isClosed()) {
+                $guide->close();
+            }
+        }
+        $this->guides = [];
         $this->db?->close();
         $this->db = null;
     }
@@ -280,6 +297,68 @@ class Main extends PluginBase implements Listener {
                 $this->openKiosk($player, (string) $k["id"]);
                 return;
             }
+        }
+    }
+
+    private function refreshGuides(bool $loadSpawnChunks = false): void {
+        $air = VanillaBlocks::AIR()->getTypeId();
+        foreach ($this->layout as $name => $layout) {
+            if (!is_array($layout) || empty($layout["npcs"]) || $this->db?->getMeta("built:" . $name) === null) {
+                continue;
+            }
+            $world = $this->getServer()->getWorldManager()->getWorldByName($name);
+            if ($world === null) {
+                continue;
+            }
+            foreach ($layout["npcs"] as $npc) {
+                $id = $npc["id"];
+                if (isset($this->guides[$id]) && !$this->guides[$id]->isClosed()) {
+                    continue;
+                }
+                $x = $npc["x"];
+                $z = $npc["z"];
+                $y = $world->getSpawnLocation()->getFloorY();
+                if ($loadSpawnChunks) {
+                    $world->loadChunk($x >> 4, $z >> 4);
+                }
+                if (!$world->isChunkLoaded($x >> 4, $z >> 4)
+                    || !$world->getBlockAt($x, $y - 1, $z)->isSolid()
+                    || $world->getBlockAt($x, $y, $z)->getTypeId() !== $air
+                    || $world->getBlockAt($x, $y + 1, $z)->getTypeId() !== $air) {
+                    continue;
+                }
+                $guide = new Guide(new Location($x + 0.5, $y, $z + 0.5, $world, 0, 0), $id,
+                    $npc["name"], $npc["uniform"], function (Player $player) use ($npc): void {
+                        if ($this->engine !== null) {
+                            $messages = $this->engine->onNpcTalk(PlayerId::of($player), $npc["id"], $player->getWorld()->getFolderName());
+                            $this->tell($player, $messages);
+                            if ($messages !== []) {
+                                $this->celebrateGuideVisit($player);
+                            }
+                        }
+                        $player->sendForm(new SimpleForm($npc["name"], $npc["greeting"], ["Dame una pista", "Mis misiones", "Cerrar"],
+                            function (Player $p, int $index) use ($npc): void {
+                                if ($index === 0) {
+                                    $this->infoForm($p, $npc["name"], [$npc["tip"]]);
+                                } elseif ($index === 1) {
+                                    $this->infoForm($p, "Tus misiones", $this->questLines($p));
+                                }
+                            }));
+                    });
+                $this->guides[$id] = $guide;
+                $guide->spawnToAll();
+                $this->getLogger()->info("Guía disponible: " . $id);
+            }
+        }
+    }
+
+    private function celebrateGuideVisit(Player $player): void {
+        $center = $player->getPosition();
+        $blue = new DustParticle(new Color(116, 199, 244));
+        $white = new DustParticle(new Color(255, 246, 209));
+        for ($i = 0; $i < 12; $i++) {
+            $angle = $i * M_PI / 6;
+            $center->getWorld()->addParticle($center->add(cos($angle), 1.3, sin($angle)), $i % 2 === 0 ? $blue : $white, [$player]);
         }
     }
 

@@ -61,6 +61,22 @@
         "coins": 50,
         "achievement": "lago_san_roque"
       }
+    },
+    {
+      "id": "cba_guide_visit",
+      "name": "Conocé a Sol",
+      "category": "tour",
+      "steps": [
+        {
+          "id": "talk",
+          "type": "talk_to_npc",
+          "npc_id": "cba_guide",
+          "description": "Hablar con Sol, guía de Córdoba cerca de la llegada"
+        }
+      ],
+      "rewards": {
+        "coins": 10
+      }
     }
   ]
 }

@@ -61,6 +61,22 @@
         "coins": 80,
         "achievement": "andes_viewer"
       }
+    },
+    {
+      "id": "mza_guide_visit",
+      "name": "Conocé a Cumbre",
+      "category": "tour",
+      "steps": [
+        {
+          "id": "talk",
+          "type": "talk_to_npc",
+          "npc_id": "mza_guide",
+          "description": "Hablar con Cumbre, guía de Mendoza cerca de la llegada"
+        }
+      ],
+      "rewards": {
+        "coins": 10
+      }
     }
   ]
 }

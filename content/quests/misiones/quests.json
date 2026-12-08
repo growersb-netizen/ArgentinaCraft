@@ -60,6 +60,22 @@
         "coins": 40,
         "achievement": "jungle_walker"
       }
+    },
+    {
+      "id": "mis_guide_visit",
+      "name": "Conocé a Yacaré",
+      "category": "tour",
+      "steps": [
+        {
+          "id": "talk",
+          "type": "talk_to_npc",
+          "npc_id": "mis_guide",
+          "description": "Hablar con Yacaré, guía de Misiones cerca de la llegada"
+        }
+      ],
+      "rewards": {
+        "coins": 10
+      }
     }
   ]
 }

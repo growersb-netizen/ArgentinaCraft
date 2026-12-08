@@ -99,8 +99,8 @@ final class Engine {
     }
 
     /** @return list<string> */
-    public function onNpcTalk(string $xuid, string $npcId): array {
-        return $this->handle($xuid, fn(array $s): bool => $s["type"] === "talk_to_npc" && $s["npc"] === $npcId);
+    public function onNpcTalk(string $xuid, string $npcId, ?string $world = null): array {
+        return $this->handle($xuid, fn(array $s): bool => $s["type"] === "talk_to_npc" && $s["npc"] === $npcId && ($world === null || $s["world"] === $world));
     }
 
     /** Evalúa los logros por condición (entrar, sellos, monedas). @return list<string> */

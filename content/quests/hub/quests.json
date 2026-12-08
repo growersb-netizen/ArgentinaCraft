@@ -1,0 +1,47 @@
+{
+  "province": "hub",
+  "quests": [
+    {
+      "id": "hub_guide_main_visit",
+      "name": "Conocé a Luz",
+      "category": "tour",
+      "steps": [
+        {
+          "id": "talk",
+          "type": "talk_to_npc",
+          "npc_id": "hub_guide_main",
+          "description": "Hablar con Luz, guía del HUB cerca de la llegada"
+        }
+      ],
+      "rewards": {
+        "coins": 10
+      }
+    },
+    {
+      "id": "argentina_guided_tour",
+      "name": "La vuelta por Argentina",
+      "category": "tour",
+      "requirement": {
+        "completed_quests": [
+          "hub_guide_main_visit",
+          "ba_guide_visit",
+          "cba_guide_visit",
+          "mza_guide_visit",
+          "mis_guide_visit"
+        ]
+      },
+      "steps": [
+        {
+          "id": "finish",
+          "type": "talk_to_npc",
+          "npc_id": "hub_guide_main",
+          "description": "Volver al HUB y hablar con Luz"
+        }
+      ],
+      "rewards": {
+        "coins": 75,
+        "title": "Embajador de ArgentinaCraft"
+      }
+    }
+  ]
+}

@@ -86,3 +86,9 @@ Economía: ya no se pagan monedas por teletransportarse; las pagan misiones y lo
 - Las 15 misiones del catálogo se completaron en la suite de lógica. Las recompensas de experiencia turística, títulos y sellos especiales aparecen en el pasaporte y se calculan también para misiones ya completadas.
 - El movimiento horizontal suma distancia fraccionaria. Los cambios de altura disparan la evaluación de objetivos de cima. El sello y el progreso de llegada requieren un teletransporte exitoso.
 - Pendientes de validación en el VPS con esta versión: recorrido de las cuatro provincias con cliente Bedrock, interfaces, misiones y restauración completa. Los diálogos de NPC como entidades siguen en el roadmap.
+
+## Guías del recorrido
+
+- Cinco entidades humanoides con traje propio. Luz recibe en el HUB y Tango, Sol, Cumbre y Yacaré esperan cerca de la llegada de sus provincias. Al tocarlas se abre un diálogo con una pista local y acceso al listado de misiones.
+- El juego suma cinco conversaciones y «La vuelta por Argentina». Al visitar a los cinco guías y volver a hablar con Luz, se ganan 75 monedas y el título «Embajador de ArgentinaCraft». Los avances de diálogo tienen una celebración de partículas para el jugador. El catálogo contiene 21 misiones.
+- Los guías se crean a partir del layout y no se guardan dentro de los mundos. Sus misiones se guardan en la base de progreso existente. La apariencia y el diálogo táctil quedan pendientes de comprobación con el cliente físico.
