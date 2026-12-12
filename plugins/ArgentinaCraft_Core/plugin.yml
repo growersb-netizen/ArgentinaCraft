@@ -77,6 +77,10 @@ commands:
     description: "Prueba de la tienda (artículos y mascotas)"
     usage: "/actienda <armar|mascotas|vivas>"
     permission: argentinacraft.admin
+  acdesafios:
+    description: "Prueba de los desafíos del día"
+    usage: "/acdesafios"
+    permission: argentinacraft.admin
   accatacumbas:
     description: "Prueba de las Catacumbas (salas, monstruos y rejas)"
     usage: "/accatacumbas <sala> <pelear|herir|ganar|estado>"

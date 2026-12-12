@@ -47,6 +47,9 @@ abstract class Pet extends Entity implements NeverSavedWithChunkEntity {
         return $pet;
     }
 
+    /** @var (\Closure(Player): void)|null avisa a los desafíos del día que el dueño le hizo mimos */
+    public static ?\Closure $onCuddle = null;
+
     final public function __construct(Location $location, private ?Player $owner) {
         parent::__construct($location);
         $this->setCanSaveWithChunk(false);
@@ -86,6 +89,9 @@ abstract class Pet extends Entity implements NeverSavedWithChunkEntity {
             return;
         }
         $this->nextHeart = $tick + 20;
+        if ($player === $this->owner && self::$onCuddle !== null) {
+            (self::$onCuddle)($player);
+        }
         $pos = $this->getPosition();
         for ($i = 0; $i < 4; $i++) {
             $this->getWorld()->addParticle($pos->add(mt_rand(-5, 5) / 10, $this->size->getHeight() + 0.3 + $i * 0.15, mt_rand(-5, 5) / 10), new HeartParticle());

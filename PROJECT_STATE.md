@@ -92,4 +92,9 @@ Reglas del bloqueo: no desactivar auth, no abrir puertos a ciegas, no tocar mund
 - Rodri pidió las 3 ideas (gastar monedas, desafíos diarios, más mazmorras) y terminar Córdoba, Mendoza y Misiones.
   Orden: tienda → desafíos diarios → provincias completas, cada una con su mazmorra.
 - Tienda lista: `tests/smoke_tienda.sh` TIENDA OK. No probado con un jugador real (cómo se ven las mascotas en el celular).
-- Falta: aplicarlo en el VPS.
+- Aplicado en el VPS (2026-12-12).
+
+## Desafíos del día (2026-12-12)
+- 3 desafíos por jugador por día con monedas, premio extra por hacer los 3 y por días seguidos (ver CHANGELOG).
+- `tests/unit_test.php` UNIT OK y `tests/smoke_desafios.sh` DESAFIOS OK; tienda y Catacumbas se volvieron a probar OK.
+- Falta: aplicarlo en el VPS. Después: Córdoba, Mendoza y Misiones completas, cada una con su mazmorra y jefe.

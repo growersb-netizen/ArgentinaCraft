@@ -68,6 +68,12 @@ use pocketmine\event\entity\EntityTeleportEvent;
 use pocketmine\entity\Entity;
 use pocketmine\block\tile\Sign;
 use ArgentinaCraft\Core\Entity\Guide;
+use ArgentinaCraft\Core\Entity\Monster;
+use ArgentinaCraft\Core\Entity\CatKing;
+use ArgentinaCraft\Core\Entity\Pet;
+use pocketmine\event\entity\EntityDeathEvent;
+use pocketmine\event\entity\EntityDamageByEntityEvent;
+use pocketmine\entity\projectile\Projectile;
 use ArgentinaCraft\Core\Entity\Wildlife;
 use ArgentinaCraft\Core\Build\Habitat;
 use pocketmine\entity\Location;
@@ -128,6 +134,7 @@ class Main extends PluginBase implements Listener {
     /** @var list<array{id: string, name: string}> */
     private array $shopCategories = [];
     private ?Pets $pets = null;
+    private ?DailyChallenges $challenges = null;
     /** @var list<Entity> */
     private array $probePets = [];
     /** @var array<string,mixed> */
@@ -175,6 +182,12 @@ class Main extends PluginBase implements Listener {
             fn(Player $player) => $this->teleportToCastle($player),
             fn(Player $player) => $this->openShop($player, "armas"));
         $this->pets = new Pets($this->db);
+        $this->challenges = new DailyChallenges($this->db,
+            fn(Player $player): ?string => $this->pets?->active($player),
+            fn(Player $player) => $this->celebrateDiscovery($player));
+        $this->getLogger()->info("Desafíos del día: " . count(DailyChallenges::POOL) . " desafíos posibles, 3 por jugador");
+        Guide::$onTalk = fn(Player $player, string $guide) => $this->challenges?->record($player, "personaje", 1, $guide);
+        Pet::$onCuddle = fn(Player $player) => $this->challenges?->record($player, "mimo");
         $this->getScheduler()->scheduleRepeatingTask(new \pocketmine\scheduler\ClosureTask(function (): void {
             $this->pets?->tick($this->shop, array_values($this->getServer()->getOnlinePlayers()));
         }), 20);
@@ -188,6 +201,7 @@ class Main extends PluginBase implements Listener {
         $this->ensureWorld("libre");
         $this->ensureWorld(Castle::WORLD, Castle::PRESET);
         $this->rides = new AdventureRides();
+        $this->rides->onStart = fn(Player $player, string $ride) => $this->challenges?->record($player, "juego");
         $this->getScheduler()->scheduleRepeatingTask(new \pocketmine\scheduler\ClosureTask($this->rides->tick(...)), 2);
         $this->getScheduler()->scheduleDelayedTask(new \pocketmine\scheduler\ClosureTask(function (): void {
             $this->autoBuild();
@@ -390,6 +404,14 @@ class Main extends PluginBase implements Listener {
         $this->teleportToHub($player, false);
         $player->sendMessage(TF::GOLD . "¡Bienvenido a ArgentinaCraft, " . $player->getName() . "!");
         $player->sendMessage(TF::WHITE . "Caminá hasta un portal de colores para viajar. Con /menu ves todo lo que podés hacer.");
+        if ($this->challenges !== null) {
+            $player->sendMessage(TF::GOLD . "Desafíos de hoy:");
+            foreach ($this->challenges->lines($player) as $line) {
+                if (str_starts_with($line, "§f") || str_starts_with($line, "§a")) {
+                    $player->sendMessage("  " . $line);
+                }
+            }
+        }
         foreach ($this->shop as $itemId => $it) {
             if (($it["type"] ?? "") === "title" && $db->owns($id, $itemId)) {
                 $this->deliver($player, $it);
@@ -408,6 +430,7 @@ class Main extends PluginBase implements Listener {
         $this->endPenaltyRound($event->getPlayer());
         $this->stadium?->clear($event->getPlayer());
         $this->pets?->remove($event->getPlayer());
+        $this->challenges?->forget($event->getPlayer());
         $this->portals?->forget($event->getPlayer());
         foreach ($this->guides as $guide) {
             $guide->forget($event->getPlayer());
@@ -443,6 +466,9 @@ class Main extends PluginBase implements Listener {
             return;
         }
         $meters = hypot($to->x - $from->x, $to->z - $from->z);
+        if ($meters > 0 && $meters < 4 && !$this->rides->riding($player)) {
+            $this->challenges?->walk($player, $meters);
+        }
         if ($this->engine !== null && $meters > 0) {
             $this->tell($player, $this->engine->onWalk(PlayerId::of($player), $world->getFolderName(), $meters));
         }
@@ -505,6 +531,26 @@ class Main extends PluginBase implements Listener {
         $player = $e->getPlayer();
         if (!$this->canBuild($player) && !$this->inReserve($player->getPosition())) {
             $e->cancel();
+        }
+    }
+
+    /** Cuando cae un monstruo de las Catacumbas, el que le dio el último golpe suma para sus desafíos del día. */
+    public function onMonsterDeath(EntityDeathEvent $e): void {
+        $monster = $e->getEntity();
+        if (!$monster instanceof Monster || $this->challenges === null) {
+            return;
+        }
+        $cause = $monster->getLastDamageCause();
+        $killer = $cause instanceof EntityDamageByEntityEvent ? $cause->getDamager() : null;
+        if ($killer instanceof Projectile) {
+            $killer = $killer->getOwningEntity();
+        }
+        if (!$killer instanceof Player) {
+            return;
+        }
+        $this->challenges->record($killer, "monstruo");
+        if ($monster instanceof CatKing) {
+            $this->challenges->record($killer, "rey");
         }
     }
 
@@ -1112,6 +1158,9 @@ class Main extends PluginBase implements Listener {
         $round["projectile"] = null;
         $round["shots"]++;
         $round["score"] += $points;
+        if ($points > 0) {
+            $this->challenges?->record($player, "gol");
+        }
         $this->penaltyRounds[$id] = $round;
         if ($round["shots"] < PenaltyPitch::ATTEMPTS) {
             $player->sendTip(($points > 0 ? "+" . $points . " puntos" : "Tiro afuera") . " · "
@@ -1243,6 +1292,7 @@ class Main extends PluginBase implements Listener {
             $this->db->setMeta($record, (string) $elapsed);
         }
         $paid = $this->db->award($id, 20, $course["name"], "circuit:" . $name);
+        $this->challenges?->record($player, "circuito");
         $this->celebrateDiscovery($player);
         $time = Circuit::displayTime($elapsed);
         $lines = [$course["name"], "Tiempo: " . $time . ($improved ? " · nueva marca personal" : ""),
@@ -1815,6 +1865,7 @@ class Main extends PluginBase implements Listener {
         }
         $this->applyMode($player);
         $this->portals?->mark($player, microtime(true));
+        $this->challenges?->record($player, "castillo");
         $player->sendMessage(TF::GOLD . "El Castillo y las Minas" . TF::RESET . " · Cruzá el puente, subí a las torres y bajá a las minas por la escalera del patio.");
         if ($this->db?->getMeta(Catacumbas::META) === "ready") {
             $player->sendMessage(TF::RED . "¿Te animás a pelear?" . TF::RESET . " En el fondo de las mazmorras hay una escalera que baja a las Catacumbas.");
@@ -2025,6 +2076,7 @@ class Main extends PluginBase implements Listener {
         if (!isset(self::PROVINCES[$province])) {
             return;
         }
+        $this->challenges?->record($player, "provincia", 1, $province);
         $db = $this->db;
         if ($db !== null) {
             $id = PlayerId::of($player);
@@ -2098,6 +2150,24 @@ class Main extends PluginBase implements Listener {
         }
         if ($cmd === "acprobe") {
             return $this->cmdProbe($sender, $args);
+        }
+        if ($cmd === "acdesafios") {
+            // prueba automática: arma los desafíos de hoy para un jugador de prueba y completa uno
+            if ($this->challenges === null || $this->db === null) {
+                return true;
+            }
+            $id = "prueba:desafios:" . time();
+            $this->db->touchPlayer($id, "Prueba");
+            $day = DailyChallenges::today();
+            $picked = $this->challenges->pick($id, false, $day);
+            [, $goal, , $event, $distinct] = DailyChallenges::POOL[$picked[0]];
+            $notes = [];
+            for ($i = 0; $i < $goal; $i++) {
+                $notes = $this->challenges->advance($id, $event, 1, $distinct ? "x" . $i : "", false, $day);
+            }
+            $done = array_filter($notes, static fn(array $n): bool => $n[0] === "cumplido");
+            $sender->sendMessage("desafios hoy=" . count($picked) . " cumplido=" . count($done));
+            return true;
         }
         if ($cmd === "actienda") {
             // prueba automática: arma cada artículo de la tienda sin jugador y hace aparecer cada mascota en el castillo
@@ -2314,10 +2384,11 @@ class Main extends PluginBase implements Listener {
     // ---------------------------------------------------------------- menús (formularios)
 
     private function openMenu(Player $player): void {
-        $actions = ["provincias", "pasaporte", "misiones", "fauna", "logros", "tienda", "taller", "supervivencia", "circuitos", "penales", "estadio", "parque", "castillo", "libre", "hub"];
-        $labels  = ["Viajar a una provincia", "Mi pasaporte", "Mis misiones", "Bitácora de fauna", "Mis logros", "Tienda", "Taller de construcción", "Supervivencia en provincias", "Circuitos", "Desafío de penales", "Visitar La Bombonera", "Parque de diversiones", "El Castillo y las Minas", "Mundo libre (construir)", "Volver al HUB"];
+        $actions = ["desafios", "provincias", "pasaporte", "misiones", "fauna", "logros", "tienda", "taller", "supervivencia", "circuitos", "penales", "estadio", "parque", "castillo", "libre", "hub"];
+        $labels  = ["Desafíos de hoy", "Viajar a una provincia", "Mi pasaporte", "Mis misiones", "Bitácora de fauna", "Mis logros", "Tienda", "Taller de construcción", "Supervivencia en provincias", "Circuitos", "Desafío de penales", "Visitar La Bombonera", "Parque de diversiones", "El Castillo y las Minas", "Mundo libre (construir)", "Volver al HUB"];
         $player->sendForm(new SimpleForm("ArgentinaCraft", "¿Qué querés hacer?", $labels, function (Player $p, int $i) use ($actions): void {
             match ($actions[$i]) {
+                "desafios"   => $this->infoForm($p, "Desafíos de hoy", $this->challenges?->lines($p) ?? []),
                 "provincias" => $this->openProvinces($p),
                 "pasaporte"  => $this->infoForm($p, "Tu pasaporte", $this->passportLines($p)),
                 "misiones"   => $this->infoForm($p, "Tus misiones", $this->questLines($p)),

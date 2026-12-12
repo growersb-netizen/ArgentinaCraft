@@ -2,6 +2,18 @@
 
 ## Sin publicar (pre-V1.0)
 
+### Desafíos del día (2026-12-12)
+- `Core/DailyChallenges.php`: cada jugador tiene 3 desafíos por día (hora de Argentina), elegidos de una lista de 10 y
+  fijos para ese día: monstruos y Rey de las Catacumbas, visitar 3 provincias distintas, hablar con 5 personajes,
+  goles en los penales, llegar a la meta de un circuito, subirse a juegos, caminar 800 bloques, mimos a la mascota
+  (solo si tiene una paseando) y visitar el castillo. Cada uno paga 15–50 monedas una sola vez.
+- Hacer los 3 paga 50 monedas extra; si se hacen varios días seguidos, el premio sube 10 por día (hasta 100).
+- Se ven en el menú («Desafíos de hoy») y al entrar al servidor; el avance aparece abajo de la pantalla.
+- Ganchos: `Guide::$onTalk`, `Pet::$onCuddle`, `AdventureRides::$onStart`, muerte de monstruos (`Main::onMonsterDeath`),
+  penales, circuitos, `recordProvinceVisit`, `teleportToCastle` y la caminata en `onPlayerMove`.
+- Pruebas: casos nuevos en `tests/unit_test.php` (elección, no repetir, pago único, premio de los 3 y racha) y
+  `tests/smoke_desafios.sh` con el comando de prueba `/acdesafios`.
+
 ### Tienda: armas, armaduras y mascotas (2026-12-12)
 - La tienda ahora tiene secciones (Armas, Armaduras, Mascotas, Para lucir) y 13 artículos nuevos en
   `content/economy/economy.json`: espada de diamante, arco del cazador, hacha de guerra, espada de netherita, armaduras de

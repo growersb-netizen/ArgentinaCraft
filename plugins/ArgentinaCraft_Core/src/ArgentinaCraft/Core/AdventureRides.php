@@ -18,8 +18,15 @@ use pocketmine\world\sound\GhastSound;
 
 final class AdventureRides {
 
+    /** @var (\Closure(Player, string): void)|null avisa a los desafíos del día que alguien se subió a un juego */
+    public ?\Closure $onStart = null;
+
     /** @var array<int, array> */
     private array $sessions = [];
+
+    public function riding(Player $player): bool {
+        return isset($this->sessions[$player->getId()]);
+    }
 
     public function start(Player $player, string $ride): void {
         if (isset($this->sessions[$player->getId()])) {
@@ -51,6 +58,9 @@ final class AdventureRides {
             $actor->setNameTagAlwaysVisible($ride === "kart" && $i > 0);
             $actor->spawnToAll();
             $actors[] = $actor;
+        }
+        if ($this->onStart !== null) {
+            ($this->onStart)($player, $ride);
         }
         $this->sessions[$player->getId()] = [
             "player" => $player, "world" => $world, "ride" => $ride, "route" => $route, "actors" => $actors,
