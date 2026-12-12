@@ -3,6 +3,7 @@
 **Estado real: pre-alfa. NO está en producción. El motor arranca y responde por red (verificado); falta contenido, lógica del plugin y prueba con cliente real.**
 
 ## Hecho en esta etapa
+- 2026-12-12: texturas Faithful 64x en el servidor (`scripts/textures.sh`, instaladas por `update-engine.sh`; créditos en `CREDITS.md`). Probado: el motor carga el paquete sin errores.
 - Motor elegido (provisional): Axolotl-PM 5.52.1 → docs/decisions/0001-motor.md
 - Repo reestructurado: `content/` (JSON de diseño), `scripts/` (install/start/backup/health/build-plugin), `deployment/systemd/`, `server/` (config real del motor), `legacy/bds-reference/` (BP y config BDS, aislados).
 - Plugin empaquetable como PHAR (`scripts/build-plugin.sh`, probado: genera el PHAR con plugin.yml, config.yml y Main.php). Config movida a `resources/`.

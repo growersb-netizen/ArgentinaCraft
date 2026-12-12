@@ -2,6 +2,13 @@
 
 ## Sin publicar (pre-V1.0)
 
+### Texturas Faithful 64x en el servidor (2026-12-12)
+- `scripts/textures.sh` baja Faithful 64x (Release 16, juego 1.26.70) de GitHub en un commit fijo, git verifica que sea
+  ese commit, arma `faithful64.mcpack` (~46 MB) y lo suma a `resource_stack`. Es una sola capa para todos los mundos.
+- `scripts/update-engine.sh` la baja antes de apagar el servidor, la instala con el resto, la tiene en cuenta para decir
+  «no hay nada que hacer» y la saca si tiene que volver atrás. Si no se puede bajar, la actualización sigue sin ella.
+- `force_resources` queda en `false`: el juego le pregunta a cada jugador si la baja. Créditos y licencia en `CREDITS.md`.
+
 ### Centro de Buenos Aires, primera tanda (2026-12-12)
 - Se arma solo una vez (`ba-ciudad:v1`, ~444 mil bloques) cuando el resto de Buenos Aires ya está, sin tocar la llegada,
   el arco al HUB, el guía ni los carteles que ya existen. Clases nuevas en `Build/`: `BaKit`, `BaPlaza`, `BaAvenida`,

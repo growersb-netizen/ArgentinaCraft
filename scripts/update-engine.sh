@@ -26,7 +26,8 @@ if [ "$DEST" != "$SRC" ]; then
   for d in $PLUGIN_DIRS; do diff -rq "$SRC/$d" "$DEST/$d" >/dev/null 2>&1 || PLUGIN_OK=0; done
 fi
 ls "$RT"/plugins/ArgentinaCraft_Core*.phar >/dev/null 2>&1 || PLUGIN_OK=0
-if [ "$ENGINE_OK" = 1 ] && [ "$PLUGIN_OK" = 1 ] && systemctl is-active --quiet "$SVC"; then
+TEX_OK=0; bash "$SRC/scripts/textures.sh" al_dia "$RT" && TEX_OK=1
+if [ "$ENGINE_OK" = 1 ] && [ "$PLUGIN_OK" = 1 ] && [ "$TEX_OK" = 1 ] && systemctl is-active --quiet "$SVC"; then
   say "El servidor ya tiene la versión $ENGINE_VERSION, los mundos al día y está prendido. No hay nada que hacer."; exit 0
 fi
 
@@ -44,6 +45,12 @@ cp -a "$SRC/scripts/build-plugin.sh" "$BUILD/scripts/"; for d in $PLUGIN_DIRS; d
 PHP_BINARY="$RT/bin/php7/bin/php" bash "$BUILD/scripts/build-plugin.sh" >/dev/null 2>"$BUILD/error.txt" \
   || { cat "$BUILD/error.txt" >&2; rm -rf "$BUILD" /tmp/ac-motor.phar; echo "No pude armar los mundos nuevos. No cambié nada." >&2; exit 1; }
 NEWPLUGIN="$(ls -t "$BUILD"/releases/ArgentinaCraft_Core*.phar | head -1)"
+# Texturas Faithful 64x: si no se pueden bajar, se sigue igual sin ellas (no frenan la actualización).
+TEX_NEW=0
+if [ "$TEX_OK" = 0 ]; then
+  echo "Bajando las texturas Faithful 64x (unos 46 MB)..."
+  if bash "$SRC/scripts/textures.sh" preparar "$BUILD/tex"; then TEX_NEW=1; else echo "No pude bajar las texturas; sigo sin ellas." >&2; fi
+fi
 
 say "2/4 Apagando el servidor y guardando copia de los mundos"
 systemctl stop "$SVC" 2>/dev/null || true
@@ -57,6 +64,7 @@ cp -p "$RT"/plugins/ArgentinaCraft_Core*.phar "$OLDPLUG/runtime/" 2>/dev/null ||
 if [ "$DEST" != "$SRC" ]; then
   for d in $PLUGIN_DIRS; do [ -d "$DEST/$d" ] && mkdir -p "$OLDPLUG/$(dirname "$d")" && cp -a "$DEST/$d" "$OLDPLUG/$d"; done
 fi
+[ -f "$RT/resource_packs/resource_packs.yml" ] && cp -p "$RT/resource_packs/resource_packs.yml" "$OLDPLUG/resource_packs.yml"
 [ -f "$DEST/scripts/engine.env" ] && cp -p "$DEST/scripts/engine.env" "$SAFE/engine_anterior_$STAMP.env"
 echo "Copia guardada en $SAFE ($(du -sh "$SAFE" | cut -f1) en total)"
 
@@ -68,6 +76,7 @@ if [ "$DEST" != "$SRC" ]; then
   cp -f "$SRC/scripts/engine.env" "$DEST/scripts/engine.env" && chown "$OWNER" "$DEST/scripts/engine.env"
   for d in $PLUGIN_DIRS; do rm -rf "$DEST/$d"; mkdir -p "$DEST/$(dirname "$d")"; cp -a "$SRC/$d" "$DEST/$d"; chown -R "$OWNER:$GROUP" "$DEST/$d"; done
 fi
+if [ "$TEX_NEW" = 1 ]; then bash "$SRC/scripts/textures.sh" instalar "$BUILD/tex" "$RT" "$OWNER" "$GROUP" || { TEX_NEW=0; echo "No pude poner las texturas; sigo sin ellas." >&2; }; fi
 rm -rf "$BUILD"
 
 arrancar_y_probar(){ # espera hasta 150 s a que el servidor diga que abrió la red y siga vivo
@@ -95,6 +104,10 @@ if arrancar_y_probar; then
   echo " Noah ya puede entrar desde el celular y la PC."
   echo " El Castillo y las Minas se arma solo en un minuto: en el menú,"
   echo " 'El Castillo y las Minas'."
+  if bash "$SRC/scripts/textures.sh" al_dia "$RT"; then
+  echo " Texturas Faithful 64x puestas: la primera vez que Noah entre"
+  echo " el juego le pregunta si las baja (unos 46 MB). Que diga que si."
+  fi
   echo "=========================================================="
 else
   echo; echo "El servidor no arrancó bien con la versión nueva. Vuelvo todo como estaba..."
@@ -105,6 +118,8 @@ else
   if [ "$DEST" != "$SRC" ]; then
     for d in $PLUGIN_DIRS; do [ -d "$OLDPLUG/$d" ] && rm -rf "$DEST/$d" && cp -a "$OLDPLUG/$d" "$DEST/$d"; done
   fi
+  if [ -f "$OLDPLUG/resource_packs.yml" ]; then cp -p "$OLDPLUG/resource_packs.yml" "$RT/resource_packs/resource_packs.yml"; fi
+  if [ "$TEX_NEW" = 1 ]; then rm -f "$RT/resource_packs/faithful64.mcpack" "$RT/resource_packs/faithful64.mcpack.version"; fi
   [ -f "$SAFE/engine_anterior_$STAMP.env" ] && [ "$DEST" != "$SRC" ] && cp -f "$SAFE/engine_anterior_$STAMP.env" "$DEST/scripts/engine.env"
   systemctl start "$SVC" || true
   echo "=========================================================="
