@@ -276,6 +276,20 @@ class Main extends PluginBase implements Listener {
         if ($player->getGamemode() !== $mode) {
             $player->setGamemode($mode);
         }
+        // Fuera de la reserva de supervivencia no hay comida que juntar: el hambre queda apagada y la panza llena.
+        $hunger = $player->getHungerManager();
+        $survival = $mode === GameMode::SURVIVAL();
+        if ($hunger->isEnabled() !== $survival) {
+            $hunger->setEnabled($survival);
+        }
+        if (!$survival) {
+            if ($hunger->getFood() < $hunger->getMaxFood()) {
+                $hunger->setFood($hunger->getMaxFood());
+            }
+            if ($hunger->getSaturation() < 20.0) {
+                $hunger->setSaturation(20.0);
+            }
+        }
     }
 
     private function inReserve(Position $position, bool $interior = false): bool {
