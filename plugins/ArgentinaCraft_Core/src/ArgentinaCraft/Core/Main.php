@@ -57,6 +57,7 @@ use ArgentinaCraft\Core\Build\Castle;
 use ArgentinaCraft\Core\Build\Catacumbas;
 use ArgentinaCraft\Core\Build\CordobaCiudad;
 use ArgentinaCraft\Core\Build\CordobaTalk;
+use ArgentinaCraft\Core\Build\MendozaCiudad;
 use ArgentinaCraft\Core\Build\CarlosPaz;
 use ArgentinaCraft\Core\Entity\AttractionActor;
 use ArgentinaCraft\Core\Build\NightLighting;
@@ -115,7 +116,7 @@ class Main extends PluginBase implements Listener {
     private ?DungeonGame $catacumbas = null;
     private bool $catacumbasBuilding = false;
     /** Ciudades completas de las provincias, cada una con su mazmorra. */
-    private const PROVINCE_CITIES = [CordobaCiudad::class];
+    private const PROVINCE_CITIES = [CordobaCiudad::class, MendozaCiudad::class];
     /** @var array<string, DungeonGame> mazmorras de las provincias, por mundo */
     private array $provinceDungeons = [];
     private ?string $provinceBuilding = null;
@@ -1987,8 +1988,8 @@ class Main extends PluginBase implements Listener {
                     ? static function (Player $player) use ($game): void {
                         $game?->armero($player);
                     }
-                    : static function (Player $player) use ($kind, $name): void {
-                        CordobaTalk::open($player, $kind, $name);
+                    : static function (Player $player) use ($city, $kind, $name): void {
+                        $city::talk($player, $kind, $name);
                     };
                 $guide = new Guide(new Location($x + 0.5, $y, $z + 0.5, $world, $yaw, 0), $key, $name, $uniform, $talk);
                 $this->guides[$key] = $guide;

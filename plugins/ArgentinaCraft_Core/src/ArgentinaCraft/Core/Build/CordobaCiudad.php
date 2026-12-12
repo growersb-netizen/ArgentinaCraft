@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace ArgentinaCraft\Core\Build;
 
+use pocketmine\player\Player;
+
 /**
  * Córdoba completa: las sierras, el centro histórico, Carlos Paz con el Reloj Cucú y el dique,
  * y la mazmorra de las Grutas de Ongamira. Se arma una sola vez, cuando lo demás de la provincia ya está.
@@ -59,5 +61,9 @@ final class CordobaCiudad {
             ["guardaparque", -19, $y, -50, 270, "Guardaparque", "4d6b2e", "guardaparque"],
             ["pinturas", -75, $y, 80, 270, "Guía de las pinturas", "a0522d", "pinturas"],
         ];
+    }
+
+    public static function talk(Player $player, string $kind, string $name): void {
+        CordobaTalk::open($player, $kind, $name);
     }
 }

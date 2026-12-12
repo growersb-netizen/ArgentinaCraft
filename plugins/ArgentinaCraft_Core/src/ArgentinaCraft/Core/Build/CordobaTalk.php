@@ -14,7 +14,15 @@ use pocketmine\utils\TextFormat as TF;
 final class CordobaTalk {
 
     public static function open(Player $player, string $kind, string $name): void {
-        [$text, $options] = self::menu($kind);
+        self::show($player, $name, self::menu($kind));
+    }
+
+    /**
+     * Muestra la charla de un personaje (de cualquier provincia).
+     * @param array{string, list<array{string,string,?\Closure}>} $menu
+     */
+    public static function show(Player $player, string $name, array $menu): void {
+        [$text, $options] = $menu;
         $labels = array_map(static fn(array $o): string => $o[0], $options);
         $labels[] = "Gracias, chau";
         $player->sendForm(new SimpleForm($name, $text, $labels, static function (Player $p, int $i) use ($options, $name): void {
@@ -35,7 +43,7 @@ final class CordobaTalk {
         }));
     }
 
-    private static function named(Item $item, string $name, int $count = 1): \Closure {
+    public static function named(Item $item, string $name, int $count = 1): \Closure {
         return static fn(): Item => (clone $item)->setCount($count)->setCustomName($name);
     }
 

@@ -103,4 +103,11 @@ Reglas del bloqueo: no desactivar auth, no abrir puertos a ciegas, no tocar mund
 - Sierras, centro histórico, Carlos Paz con Reloj Cucú y dique, y la mazmorra de las Grutas de Ongamira con su jefe.
 - Se construye sola una vez (`cordoba-completa:v1`). 21 carteles, 9 personajes + El Baqueano.
 - Verificado: `smoke_cordoba.sh`, `trap_check.py` (0 trabados), unit, quest, catacumbas, desafíos y tienda.
-- Pendiente: Mendoza y Misiones con el mismo esquema (`PROVINCE_CITIES` en Main.php).
+- Pendiente: Misiones con el mismo esquema (`PROVINCE_CITIES` en Main.php).
+
+## Mendoza completa (2026-12-12)
+- Aconcagua con sendero y Plaza de Mulas, bodega con cava y viñedos, centro (Plaza Independencia, Teatro, peatonal,
+  Plaza España), Parque San Martín con Teatro Griego y Cerro de la Gloria, y la mazmorra Minas de Paramillos.
+- Se construye sola una vez (`mendoza-completa:v1`). 17 carteles, 10 personajes + El Minero Viejo.
+- Verificado: `smoke_mendoza.sh`, `trap_check.py` (0 trabados), unit, quest y `smoke_cordoba.sh`.
+- Pendiente: Misiones.

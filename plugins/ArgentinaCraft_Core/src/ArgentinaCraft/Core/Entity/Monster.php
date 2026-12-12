@@ -68,6 +68,9 @@ abstract class Monster extends Living implements NeverSavedWithChunkEntity {
             "rey" => new CatKing($location, $room, $arena),
             "puma" => new CatPuma($location, $room, $arena),
             "guardian" => new StoneGuardian($location, $room, $arena),
+            "minero" => new CatMiner($location, $room, $arena),
+            "hielo" => new CatStray($location, $room, $arena),
+            "gigante" => new SnowGiant($location, $room, $arena),
         };
     }
 
@@ -372,4 +375,43 @@ final class StoneGuardian extends Boss {
     protected const NAME = "Guardián de Piedra";
 
     public static function getNetworkTypeId(): string { return EntityIds::IRON_GOLEM; }
+}
+
+/** Minero fantasma de Paramillos: un zombi aldeano con su pico. */
+final class CatMiner extends Monster {
+    protected const HP = 22;
+    protected const SPEED = 0.11;
+    protected const DAMAGE = 3.0;
+    protected const NAME = "Minero perdido";
+    public static function getNetworkTypeId(): string { return EntityIds::ZOMBIE_VILLAGER; }
+    protected function heldItem(): ?Item { return VanillaItems::IRON_PICKAXE(); }
+}
+
+/** Esqueleto congelado de la galería helada: tira flechas desde lejos. */
+final class CatStray extends Monster {
+    protected const HP = 18;
+    protected const SPEED = 0.11;
+    protected const RANGED = true;
+    protected const SIGHT = 18.0;
+    protected const HEIGHT = 1.99;
+    protected const NAME = "Esqueleto helado";
+    public static function getNetworkTypeId(): string { return EntityIds::STRAY; }
+    protected function heldItem(): ?Item { return VanillaItems::BOW(); }
+}
+
+/** El Gigante de las Nieves: un oso blanco enorme que vive en el fondo de la mina. */
+final class SnowGiant extends Boss {
+    public const MAX = 240;
+    protected const HP = self::MAX;
+    protected const SPEED = 0.09;
+    protected const DAMAGE = 6.0;
+    protected const ATTACK_TICKS = 28;
+    protected const KNOCKBACK = 1.1;
+    protected const SIGHT = 30.0;
+    protected const HEIGHT = 1.4;
+    protected const WIDTH = 1.4;
+    protected const SCALE = 1.9;
+    protected const NAME = "Gigante de las Nieves";
+
+    public static function getNetworkTypeId(): string { return EntityIds::POLAR_BEAR; }
 }

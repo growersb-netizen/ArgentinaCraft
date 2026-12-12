@@ -2,6 +2,23 @@
 
 ## Sin publicar (pre-V1.0)
 
+### Mendoza completa con la mazmorra de las Minas de Paramillos (2026-12-12)
+- `Build/MendozaCiudad.php` (`mendoza-completa:v1`, ~129 mil bloques) se arma sola una vez sobre la provincia base:
+  - `MendozaAndes`: el cono viejo se reemplaza por el Aconcagua (42 de alto) con glaciar en la cara sur, nieve, sendero
+    en espiral iluminado, portada del parque con casilla del guardaparque, Plaza de Mulas (carpas, helipuerto, fogón)
+    y cumbre con cruz, pirca, bandera y cofre.
+  - `MendozaVinos`: bodega nueva en el mismo lugar (degustación, tanques de acero, sala de barricas y cava bajo tierra),
+    galería con parral y viñedos con racimos de Malbec y Torrontés, rosas en las cabeceras, cajones y carreta.
+  - `MendozaCentro`: avenida San Martín con acequias y plátanos, letras MENDOZA, Plaza Independencia (fuente elevada),
+    Teatro Independencia (pórtico, sala con butacas rojas y palcos), peatonal Sarmiento con 12 negocios y Plaza España.
+  - `MendozaParque`: Portones del Parque, lago con isla y puente, rosedal con pérgola, Teatro Griego (gradas, escenario
+    y trono de la Vendimia) y Cerro de la Gloria con camino en espiral y el monumento al Ejército de los Andes.
+  - `Paramillos`: mazmorra adentro del Aconcagua: Socavón (mineros), Galería helada con flechas, Gruta de cristales
+    (arañas), lago subterráneo, la Caverna del Gigante de las Nieves (jefe que llama a sus guardias) y el tesoro.
+  - 10 personajes (`MendozaTalk`) y 17 carteles. `CordobaTalk::show` ahora sirve para cualquier provincia.
+- Verificado: `smoke_mendoza.sh`, `trap_check.py` (0 trabados, cumbre, cava, gradas y monumento alcanzables), unit,
+  quest y `smoke_cordoba.sh`.
+
 ### Córdoba completa con la mazmorra de las Grutas de Ongamira (2026-12-12)
 - Motor de mazmorras reutilizable: `Build/DungeonPlan.php` (cada mazmorra es un plan: salas, oleadas, rejas, trampas,
   carteles, premios); `DungeonGame` ahora juega cualquier plan. Las Catacumbas pasaron a ser un plan más.

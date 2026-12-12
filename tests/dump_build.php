@@ -29,6 +29,28 @@ $gen = match ($what) {
     })(),
     "ongamira" => \ArgentinaCraft\Core\Build\Ongamira::ops(3, true),
     // Córdoba entera: lo que ya estaba (llegada, cono, lago, Manzana, detalles, interiores, luces, circuito) y encima la ciudad completa
+    // lo que ya está en una provincia antes de la ciudad completa: php tests/dump_build.php <phar> base:mendoza out.csv
+    // Mendoza de base con el Aconcagua nuevo encima
+    "andes" => (static function () use ($src): \Generator {
+        $cfg = json_decode(file_get_contents(dirname($src, 3) . "/content/worlds/layout.json"), true);
+        $cfg = $cfg["worlds"]["mendoza"] ?? $cfg["mendoza"];
+        yield from \ArgentinaCraft\Core\Build\ProvinceBlueprints::ops("mendoza", 3, $cfg);
+        yield from \ArgentinaCraft\Core\Build\ArchitecturalDetail::ops("mendoza", 3);
+        yield from \ArgentinaCraft\Core\Build\Interiors::ops("mendoza", 3);
+        yield from \ArgentinaCraft\Core\Build\NightLighting::ops("mendoza", 3);
+        if (isset($cfg["circuit"])) yield from \ArgentinaCraft\Core\Build\Circuit::ops(3, $cfg["circuit"]);
+        yield from \ArgentinaCraft\Core\Build\MendozaAndes::ops(3);
+    })(),
+    "base:mendoza", "base:misiones", "base:cordoba" => (static function () use ($src, $what): \Generator {
+        $w = substr($what, 5);
+        $cfg = json_decode(file_get_contents(dirname($src, 3) . "/content/worlds/layout.json"), true);
+        $cfg = $cfg["worlds"][$w] ?? $cfg[$w];
+        yield from \ArgentinaCraft\Core\Build\ProvinceBlueprints::ops($w, 3, $cfg);
+        yield from \ArgentinaCraft\Core\Build\ArchitecturalDetail::ops($w, 3);
+        yield from \ArgentinaCraft\Core\Build\Interiors::ops($w, 3);
+        yield from \ArgentinaCraft\Core\Build\NightLighting::ops($w, 3);
+        if (isset($cfg["circuit"])) yield from \ArgentinaCraft\Core\Build\Circuit::ops(3, $cfg["circuit"]);
+    })(),
     "cordoba" => (static function () use ($src): \Generator {
         $cfg = json_decode(file_get_contents(dirname($src, 3) . "/content/worlds/layout.json"), true);
         $cfg = $cfg["worlds"]["cordoba"] ?? $cfg["cordoba"];
@@ -41,6 +63,16 @@ $gen = match ($what) {
         yield from \ArgentinaCraft\Core\Build\CordobaCentro::ops(3);
         yield from \ArgentinaCraft\Core\Build\CarlosPaz::ops(3);
         yield from \ArgentinaCraft\Core\Build\Ongamira::ops(3, true);
+    })(),
+    "mendoza" => (static function () use ($src): \Generator {
+        $cfg = json_decode(file_get_contents(dirname($src, 3) . "/content/worlds/layout.json"), true);
+        $cfg = $cfg["worlds"]["mendoza"] ?? $cfg["mendoza"];
+        yield from \ArgentinaCraft\Core\Build\ProvinceBlueprints::ops("mendoza", 3, $cfg);
+        yield from \ArgentinaCraft\Core\Build\ArchitecturalDetail::ops("mendoza", 3);
+        yield from \ArgentinaCraft\Core\Build\Interiors::ops("mendoza", 3);
+        yield from \ArgentinaCraft\Core\Build\NightLighting::ops("mendoza", 3);
+        if (isset($cfg["circuit"])) yield from \ArgentinaCraft\Core\Build\Circuit::ops(3, $cfg["circuit"]);
+        yield from \ArgentinaCraft\Core\Build\MendozaCiudad::ops(3);
     })(),
 };
 $f = fopen($out, "w");
