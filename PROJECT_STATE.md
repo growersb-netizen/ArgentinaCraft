@@ -54,3 +54,10 @@ Reglas del bloqueo: no desactivar auth, no abrir puertos a ciegas, no tocar mund
 - Arreglo: Axolotl-PM 5.53.0 (tag 5.53.0, SHA-256 `b10e85ef…4b36`), fijado en `scripts/engine.env` a la URL del tag (ya no `latest`).
 - Verificado localmente (mismo PHP pmmp 8.3): arranca como `versión de servidor v26.70`, `tests/smoke_autobuild.sh` AUTOBUILD OK, unit/quest/kart OK.
 - `scripts/update-engine.sh` probado en simulación (5.52.0 → 5.53.0 con mundos existentes, y vuelta atrás). Falta: correrlo en el VPS y confirmar entrada real de Noah.
+
+## Piloto: El Castillo y las Minas (2026-12-12)
+- `Build/Castle.php` + mundo `castillo`; paseo `mina` en `AdventureRides`/`AdventureSites`; menú, `/castillo` y carteles en `Main.php`.
+- Verificado local: se construye solo (75.215 bloques en ~2 s), 15 carteles puestos, no reconstruye al reiniciar
+  (`tests/smoke_castle.sh` CASTILLO OK), unit/quest/kart OK. Update simulado: instala motor + plugin, no-op si está al día,
+  vuelta atrás completa (motor, plugin y código) si no arranca bien.
+- Falta: aplicarlo en el VPS (la misma línea del motor) y que Noah lo recorra. Después, seguir provincia por provincia con el mismo nivel.

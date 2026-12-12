@@ -46,6 +46,7 @@ use ArgentinaCraft\Core\Build\LaBoca;
 use ArgentinaCraft\Core\Build\Corrientes;
 use ArgentinaCraft\Core\Build\Bombonera;
 use ArgentinaCraft\Core\Build\AdventureSites;
+use ArgentinaCraft\Core\Build\Castle;
 use ArgentinaCraft\Core\Entity\AttractionActor;
 use ArgentinaCraft\Core\Build\NightLighting;
 use ArgentinaCraft\Core\Entity\CityWalker;
@@ -89,6 +90,7 @@ class Main extends PluginBase implements Listener {
     /** @var array<int,array{world:string,next:int,started:int}> */
     private array $activeCircuits = [];
     private bool $stadiumBuilding = false;
+    private bool $castleBuilding = false;
     private ?StadiumGame $stadium = null;
     private bool $penaltyBuilding = false;
     private ?string $detailBuilding = null;
@@ -154,6 +156,7 @@ class Main extends PluginBase implements Listener {
         $this->models = $this->readJson("content/construction/models.json")["models"] ?? [];
         $this->getLogger()->info("Modelos de construcción: " . count($this->models));
         $this->ensureWorld("libre");
+        $this->ensureWorld(Castle::WORLD, Castle::PRESET);
         $this->rides = new AdventureRides();
         $this->getScheduler()->scheduleRepeatingTask(new \pocketmine\scheduler\ClosureTask($this->rides->tick(...)), 2);
         $this->getScheduler()->scheduleDelayedTask(new \pocketmine\scheduler\ClosureTask(function (): void {
@@ -171,6 +174,7 @@ class Main extends PluginBase implements Listener {
             $this->refreshAdventureSites();
             $this->refreshStadium();
             $this->refreshLaBoca();
+            $this->refreshCastle();
         }), 20);
         $this->getScheduler()->scheduleRepeatingTask(new \pocketmine\scheduler\ClosureTask(function (): void {
             $this->refreshGuides();
@@ -186,6 +190,7 @@ class Main extends PluginBase implements Listener {
             $this->refreshAdventureSites();
             $this->refreshStadium();
             $this->refreshLaBoca();
+            $this->refreshCastle();
         }), 40);
         $this->getLogger()->info("ArgentinaCraft Core listo. Portales: " . ($this->portals?->count() ?? 0) . ", provincias: " . count(self::PROVINCES));
     }
@@ -234,7 +239,7 @@ class Main extends PluginBase implements Listener {
     }
 
     /** Crea un mundo plano vacío si no existe (el mundo libre no se construye). */
-    private function ensureWorld(string $name): void {
+    private function ensureWorld(string $name, ?string $preset = null): void {
         $wm = $this->getServer()->getWorldManager();
         if ($wm->getWorldByName($name) !== null) {
             return;
@@ -244,6 +249,9 @@ class Main extends PluginBase implements Listener {
             return;
         }
         $opts = WorldCreationOptions::create()->setGeneratorClass(Flat::class)->setSeed(2024);
+        if ($preset !== null) {
+            $opts->setGeneratorOptions($preset);
+        }
         $wm->generateWorld($name, $opts);
         $this->getLogger()->info("Mundo '$name' creado.");
     }
@@ -475,6 +483,10 @@ class Main extends PluginBase implements Listener {
             return;
         }
         $tile = $world->getTile($p);
+        if ($name === Castle::WORLD && $tile instanceof Sign && $this->interactCastle($player, $p, $tile)) {
+            $e->cancel();
+            return;
+        }
         if ($e->getAction() === PlayerInteractEvent::RIGHT_CLICK_BLOCK && $tile instanceof Sign
             && $name === Bombonera::WORLD && $this->db?->getMeta("bombonera:v1") === "ready"
             && $p->getFloorY() === $world->getSpawnLocation()->getFloorY()) {
@@ -1455,6 +1467,85 @@ class Main extends PluginBase implements Listener {
         return false;
     }
 
+    private function refreshCastle(): void {
+        if ($this->db === null || $this->castleBuilding || $this->db->getMeta(Castle::META) === "ready") {
+            return;
+        }
+        $world = $this->getServer()->getWorldManager()->getWorldByName(Castle::WORLD);
+        if ($world === null) {
+            return;
+        }
+        $this->castleBuilding = true;
+        $this->getLogger()->info("El Castillo y las Minas: empezando la construcción");
+        BuildRunner::start($this, $world, Castle::BOUNDS, Castle::ops(...),
+            function (bool $ok, string $reason) use ($world): void {
+                $this->castleBuilding = false;
+                if (!$ok) {
+                    $this->getLogger()->error("El Castillo: " . $reason);
+                    return;
+                }
+                $ground = $world->getHighestBlockAt(Castle::SPAWN[0], Castle::SPAWN[1]) ?? 63;
+                $world->setSpawnLocation(new Vector3(Castle::SPAWN[0] + 0.5, $ground + 1, Castle::SPAWN[1] + 0.5));
+                foreach (Castle::SIGNS as [$x, $dy, $z, $title, $detail]) {
+                    if (!Wayfinding::placeSign($world, $x, $ground + 1 + $dy, $z, $title, $detail)) {
+                        $this->getLogger()->warning("El Castillo: no pude poner el cartel de " . $title);
+                    }
+                }
+                $world->save(true);
+                $this->db?->setMeta(Castle::META, "ready");
+                $this->getLogger()->info("El Castillo y las Minas: listo (" . $reason . ")");
+            }, 2500);
+    }
+
+    public function teleportToCastle(Player $player): void {
+        $world = $this->getServer()->getWorldManager()->getWorldByName(Castle::WORLD);
+        if ($world === null || $this->db?->getMeta(Castle::META) !== "ready") {
+            $player->sendMessage(TF::YELLOW . "El castillo todavía se está construyendo. Probá de nuevo en un ratito.");
+            return;
+        }
+        $spawn = $world->getSpawnLocation();
+        if (!$player->teleport(new Location($spawn->x, $spawn->y, $spawn->z, $world, 180, 0))) {
+            $player->sendMessage(TF::YELLOW . "No pudiste viajar en este momento.");
+            return;
+        }
+        $this->applyMode($player);
+        $this->portals?->mark($player, microtime(true));
+        $player->sendMessage(TF::GOLD . "El Castillo y las Minas" . TF::RESET . " · Cruzá el puente, subí a las torres y bajá a las minas por la escalera del patio.");
+    }
+
+    private function interactCastle(Player $player, Position $position, Sign $tile): bool {
+        if ($this->db?->getMeta(Castle::META) !== "ready") {
+            return false;
+        }
+        $world = $position->getWorld();
+        $ground = $world->getSpawnLocation()->getFloorY() - 1;
+        foreach (Castle::SIGNS as [$x, $dy, $z, $title, $detail, $action]) {
+            if ($action === "" || $position->getFloorX() !== $x || $position->getFloorZ() !== $z
+                || $position->getFloorY() !== $ground + 1 + $dy
+                || $tile->getText()->getLines() !== Wayfinding::signLines($title, $detail)) {
+                continue;
+            }
+            match ($action) {
+                "hub" => $this->teleportToHub($player),
+                "ride" => $this->rides->start($player, Castle::RIDE),
+                "treasure" => $this->claimCastleTreasure($player),
+            };
+            return true;
+        }
+        return false;
+    }
+
+    private function claimCastleTreasure(Player $player): void {
+        $id = PlayerId::of($player);
+        $paid = $this->db?->award($id, Castle::TREASURE_REWARD, "Tesoro del Rey", "castle:treasure") ?? false;
+        if ($paid) {
+            $player->sendMessage(TF::GOLD . "¡Encontraste el Tesoro del Rey! +" . Castle::TREASURE_REWARD . " monedas.");
+            $this->celebrateDiscovery($player);
+        } else {
+            $player->sendTip("Este tesoro ya lo encontraste. ¡Buscá más aventuras!");
+        }
+    }
+
     private function openAmusementPark(Player $player): void {
         $world = $this->getServer()->getWorldManager()->getWorldByName("buenos_aires");
         if ($world === null || $this->db?->getMeta("park:v1") !== "ready") {
@@ -1744,6 +1835,9 @@ class Main extends PluginBase implements Listener {
             case "libre":
                 $this->teleportToFree($sender);
                 return true;
+            case "castillo":
+                $this->teleportToCastle($sender);
+                return true;
             case "acinfo":
                 $sender->sendMessage(TF::GOLD . "ArgentinaCraft: recorré Argentina, juntá sellos y monedas. Jugadores conectados: " . count($this->getServer()->getOnlinePlayers()));
                 return true;
@@ -1885,8 +1979,8 @@ class Main extends PluginBase implements Listener {
     // ---------------------------------------------------------------- menús (formularios)
 
     private function openMenu(Player $player): void {
-        $actions = ["provincias", "pasaporte", "misiones", "fauna", "logros", "tienda", "taller", "supervivencia", "circuitos", "penales", "estadio", "parque", "libre", "hub"];
-        $labels  = ["Viajar a una provincia", "Mi pasaporte", "Mis misiones", "Bitácora de fauna", "Mis logros", "Tienda", "Taller de construcción", "Supervivencia en provincias", "Circuitos", "Desafío de penales", "Visitar La Bombonera", "Parque de diversiones", "Mundo libre (construir)", "Volver al HUB"];
+        $actions = ["provincias", "pasaporte", "misiones", "fauna", "logros", "tienda", "taller", "supervivencia", "circuitos", "penales", "estadio", "parque", "castillo", "libre", "hub"];
+        $labels  = ["Viajar a una provincia", "Mi pasaporte", "Mis misiones", "Bitácora de fauna", "Mis logros", "Tienda", "Taller de construcción", "Supervivencia en provincias", "Circuitos", "Desafío de penales", "Visitar La Bombonera", "Parque de diversiones", "El Castillo y las Minas", "Mundo libre (construir)", "Volver al HUB"];
         $player->sendForm(new SimpleForm("ArgentinaCraft", "¿Qué querés hacer?", $labels, function (Player $p, int $i) use ($actions): void {
             match ($actions[$i]) {
                 "provincias" => $this->openProvinces($p),
@@ -1899,6 +1993,7 @@ class Main extends PluginBase implements Listener {
                 "supervivencia" => $this->openReserves($p),
                 "estadio" => $this->teleportToLandmark($p, "la_bombonera"),
                 "parque" => $this->openAmusementPark($p),
+                "castillo" => $this->teleportToCastle($p),
                 "circuitos" => $this->openCircuitMap($p),
                 "penales"   => $this->visitPenaltyPitch($p),
                 "libre"      => $this->teleportToFree($p),
@@ -2085,8 +2180,6 @@ class Main extends PluginBase implements Listener {
 
     public function teleportToFree(Player $player): void {
         $this->ensureWorld("libre");
-        $this->rides = new AdventureRides();
-        $this->getScheduler()->scheduleRepeatingTask(new \pocketmine\scheduler\ClosureTask($this->rides->tick(...)), 2);
         $world = $this->getServer()->getWorldManager()->getWorldByName("libre");
         if ($world === null) {
             $player->sendMessage(TF::RED . "El mundo libre no está disponible ahora.");

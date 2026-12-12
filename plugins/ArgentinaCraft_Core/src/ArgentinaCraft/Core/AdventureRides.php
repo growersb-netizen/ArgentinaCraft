@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace ArgentinaCraft\Core;
 
 use ArgentinaCraft\Core\Build\AdventureSites;
+use ArgentinaCraft\Core\Build\Castle;
 use ArgentinaCraft\Core\Entity\AttractionActor;
 use ArgentinaCraft\Core\Entity\Kart;
 use pocketmine\entity\Location;
@@ -235,6 +236,11 @@ final class AdventureRides {
         }
         if ($return && $player->isConnected() && $player->getWorld() === $session["world"]) {
             $world = $session["world"];
+            if ($session["ride"] === Castle::RIDE) {
+                [$x,$dy,$z] = Castle::RIDE_RETURN;
+                $player->teleport(new Location($x+0.5,$world->getSpawnLocation()->getFloorY()+$dy,$z+0.5,$world,0,0));
+                return;
+            }
             [$x,$z] = AdventureSites::BOARDS[$session["ride"]];
             $player->teleport(new Location($x+0.5,$world->getSpawnLocation()->getFloorY(),$z-0.5,$world,0,0));
         }
