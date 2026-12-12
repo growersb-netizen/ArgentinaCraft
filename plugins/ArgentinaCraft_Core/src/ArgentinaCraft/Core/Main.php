@@ -35,6 +35,8 @@ use pocketmine\math\Vector3;
 use pocketmine\world\Position;
 use ArgentinaCraft\Core\Build\BuildRunner;
 use ArgentinaCraft\Core\Build\BuenosAiresCity;
+use ArgentinaCraft\Core\Build\BaSegundaTanda;
+use ArgentinaCraft\Core\Build\BaStaffTalk;
 use ArgentinaCraft\Core\Build\HubBlueprint;
 use ArgentinaCraft\Core\Build\Wayfinding;
 use ArgentinaCraft\Core\Build\VisitorStation;
@@ -94,6 +96,7 @@ class Main extends PluginBase implements Listener {
     private bool $castleBuilding = false;
     private bool $castleGateBuilding = false;
     private bool $cityBuilding = false;
+    private bool $city2Building = false;
     private ?StadiumGame $stadium = null;
     private bool $penaltyBuilding = false;
     private ?string $detailBuilding = null;
@@ -181,6 +184,8 @@ class Main extends PluginBase implements Listener {
             $this->refreshCastle();
             $this->refreshCastleGate();
             $this->refreshBuenosAiresCity();
+            $this->refreshBaSegundaTanda();
+            $this->refreshBaStaff(true);
         }), 20);
         $this->getScheduler()->scheduleRepeatingTask(new \pocketmine\scheduler\ClosureTask(function (): void {
             $this->refreshGuides();
@@ -199,6 +204,8 @@ class Main extends PluginBase implements Listener {
             $this->refreshCastle();
             $this->refreshCastleGate();
             $this->refreshBuenosAiresCity();
+            $this->refreshBaSegundaTanda();
+            $this->refreshBaStaff();
         }), 40);
         $this->getLogger()->info("ArgentinaCraft Core listo. Portales: " . ($this->portals?->count() ?? 0) . ", provincias: " . count(self::PROVINCES));
     }
@@ -1302,9 +1309,11 @@ class Main extends PluginBase implements Listener {
         }
 
         $y = $world->getSpawnLocation()->getFloorY();
-        foreach ([[48, 107, 45, 61, "b24e64"], [83, 108, 81, 92, "315e83"], [-42, 107, -45, -25, "8d633b"],
-            [68, 107, 63, 75, "216252"], [94, 106, 88, 98, "6953a4"]] as $index => [$x, $z, $west, $east, $uniform]) {
-            $key = "corrientes:" . $index;
+        $v2 = $this->db->getMeta(BaSegundaTanda::META) === "ready";
+        $walkers = $v2 ? BaSegundaTanda::WALKERS : [[48, 107, 45, 61, "b24e64"], [83, 108, 81, 92, "315e83"], [-42, 107, -45, -25, "8d633b"],
+            [68, 107, 63, 75, "216252"], [94, 106, 88, 98, "6953a4"]];
+        foreach ($walkers as $index => [$x, $z, $west, $east, $uniform]) {
+            $key = ($v2 ? "corrientes2:" : "corrientes:") . $index;
             if ((isset($this->pedestrians[$key]) && !$this->pedestrians[$key]->isClosed())
                 || !$world->isChunkLoaded($x >> 4, $z >> 4)) {
                 continue;
@@ -1592,6 +1601,99 @@ class Main extends PluginBase implements Listener {
                 $this->db?->setMeta(BuenosAiresCity::META, "ready");
                 $this->getLogger()->info("Centro de Buenos Aires: listo, " . $placed . "/" . count($signs) . " carteles (" . $reason . ")");
             }, 2500);
+    }
+
+    /** Segunda tanda de Buenos Aires: Corrientes completa y los bosques de Palermo con el Planetario. */
+    private function refreshBaSegundaTanda(): void {
+        $name = BaSegundaTanda::WORLD;
+        if ($this->db === null || $this->city2Building || $this->db->getMeta(BaSegundaTanda::META) === "ready"
+            || $this->db->getMeta(BuenosAiresCity::META) !== "ready" || $this->db->getMeta("corrientes:v1") === null) {
+            return;
+        }
+        $world = $this->getServer()->getWorldManager()->getWorldByName($name);
+        if ($world === null) {
+            return;
+        }
+        $this->city2Building = true;
+        // Los carteles de afuera de la zona que se rehace no se pisan; los de la Corrientes vieja, sí.
+        [$cx1, $cz1, $cx2, $cz2] = BaSegundaTanda::CLEAR;
+        $ops = static function (int $g) use ($world, $cx1, $cz1, $cx2, $cz2): \Generator {
+            foreach (BaSegundaTanda::ops($g) as $op) {
+                [$x, $y, $z] = $op;
+                $inside = $x >= $cx1 && $x <= $cx2 && $z >= $cz1 && $z <= $cz2;
+                if (!$inside && $world->getBlockAt($x, $y, $z) instanceof \pocketmine\block\BaseSign) {
+                    continue;
+                }
+                yield $op;
+            }
+        };
+        foreach ($this->pedestrians as $key => $walker) {
+            if (str_starts_with($key, "corrientes:")) {
+                $walker->flagForDespawn();
+                unset($this->pedestrians[$key]);
+            }
+        }
+        BuildRunner::start($this, $world, BaSegundaTanda::BOUNDS, $ops,
+            function (bool $ok, string $reason) use ($world): void {
+                $this->city2Building = false;
+                if (!$ok) {
+                    $this->getLogger()->error("Corrientes y Planetario: " . $reason);
+                    return;
+                }
+                $y = $world->getSpawnLocation()->getFloorY();
+                $placed = 0;
+                $signs = BaSegundaTanda::signs($y - 1);
+                foreach ($signs as [$x, $z, $title, $detail]) {
+                    if (Wayfinding::placeSign($world, $x, $y, $z, $title, $detail)) {
+                        $placed++;
+                    } else {
+                        $this->getLogger()->warning("Corrientes y Planetario: no pude poner el cartel de " . $title);
+                    }
+                }
+                $world->save(true);
+                $this->db?->setMeta(BaSegundaTanda::META, "ready");
+                $this->getLogger()->info("Corrientes y Planetario: listo, " . $placed . "/" . count($signs) . " carteles (" . $reason . ")");
+                $this->refreshBaStaff(true);
+            }, 2500);
+    }
+
+    /** Mozos, acomodadores, libreros y la guía del Planetario. */
+    private function refreshBaStaff(bool $load = false): void {
+        if ($this->db?->getMeta(BaSegundaTanda::META) !== "ready") {
+            return;
+        }
+        $world = $this->getServer()->getWorldManager()->getWorldByName(BaSegundaTanda::WORLD);
+        if ($world === null) {
+            return;
+        }
+        $air = VanillaBlocks::AIR()->getTypeId();
+        $g = $world->getSpawnLocation()->getFloorY() - 1;
+        $spawned = 0;
+        foreach (BaSegundaTanda::staff($g) as [$id, $x, $y, $z, $yaw, $name, $uniform, $kind]) {
+            $key = "ba2:" . $id;
+            if (isset($this->guides[$key]) && !$this->guides[$key]->isClosed()) {
+                continue;
+            }
+            if ($load) {
+                $world->loadChunk($x >> 4, $z >> 4);
+            }
+            if (!$world->isChunkLoaded($x >> 4, $z >> 4)
+                || !$world->getBlockAt($x, $y - 1, $z)->isSolid()
+                || $world->getBlockAt($x, $y, $z)->getTypeId() !== $air
+                || $world->getBlockAt($x, $y + 1, $z)->getTypeId() !== $air) {
+                continue;
+            }
+            $guide = new Guide(new Location($x + 0.5, $y, $z + 0.5, $world, $yaw, 0), $key, $name, $uniform,
+                static function (Player $player) use ($kind, $name): void {
+                    BaStaffTalk::open($player, $kind, $name);
+                });
+            $this->guides[$key] = $guide;
+            $guide->spawnToAll();
+            $spawned++;
+        }
+        if ($spawned > 0) {
+            $this->getLogger()->info("Personal de Corrientes y el Planetario: " . $spawned . " en su puesto");
+        }
     }
 
     public function teleportToCastle(Player $player): void {

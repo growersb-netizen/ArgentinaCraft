@@ -121,6 +121,18 @@ while q:
             good.add(p); q.append(p)
 trapped = [s for s in seen if s not in good]
 print(f"lugares alcanzables: {len(seen)}, trabados: {len(trapped)}")
+# TARGETS="nombre:x,y,z;..." revisa que se pueda llegar caminando a esos lugares
+import os
+missing = []
+for t in filter(None, os.environ.get("TARGETS", "").split(";")):
+    name, pos = t.split(":")
+    p = tuple(int(v) for v in pos.split(","))
+    if p not in seen:
+        missing.append(name)
+        print(f"  NO SE LLEGA a {name} {p} pies={blk(*p)} abajo={blk(p[0], p[1]-1, p[2])}")
+if missing:
+    trapped = trapped or []
+    print(f"sin llegar: {len(missing)}")
 # agrupar
 groups = []
 left = set(trapped)
@@ -136,4 +148,4 @@ groups.sort(key=len, reverse=True)
 for g in groups[:40]:
     xs = [p[0] for p in g]; ys = [p[1] for p in g]; zs = [p[2] for p in g]
     print(f"  {len(g):4d} lugares  x {min(xs)}..{max(xs)}  y {min(ys)}..{max(ys)}  z {min(zs)}..{max(zs)}  ej: {g[0]} pies={blk(*g[0])} abajo={blk(g[0][0], g[0][1]-1, g[0][2])}")
-sys.exit(1 if trapped else 0)
+sys.exit(1 if trapped or missing else 0)

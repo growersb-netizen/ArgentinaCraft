@@ -69,4 +69,14 @@ Reglas del bloqueo: no desactivar auth, no abrir puertos a ciegas, no tocar mund
 - Verificado local sobre el mundo ya construido: 444.219 bloques, 18/18 carteles, no reconstruye al reiniciar
   (`tests/smoke_ba_city.sh` CENTRO OK); revisión de trampas 0 trabados (castillo, puerta del HUB y Buenos Aires).
 - Hambre apagada fuera de la reserva de supervivencia (`applyMode`).
-- Falta: aplicarlo en el VPS. Segunda tanda: Corrientes completa (teatros), Güerrín y La Ideal, Planetario y personajes.
+- Aplicado en el VPS el 2026-12-12 (junto con las texturas Faithful 64x).
+
+## Buenos Aires segunda tanda: Corrientes y Planetario (2026-12-12)
+- `Build/BaFont|BaLot|BaCorrientes|BaPlanetario|BaSegundaTanda|BaStaffTalk.php`; `refreshBaSegundaTanda()` y
+  `refreshBaStaff()` en `Main.php` (meta `ba-corrientes:v2`). Rehace la Corrientes vieja (x 42..201) y suma el Planetario
+  con el parque de Palermo (x 203..300). Saca los carteles viejos de esa zona y deja los de afuera.
+- 13 lotes en Corrientes (Güerrín, La Ideal con milonga, Café La Paz, Gran Rex, San Martín con torre de 5 pisos, Ópera,
+  Astral, Lola Membrives, librerías, disquería, kiosco, paseo), 15 personajes que hablan y dan cosas, 8 peatones.
+- Verificado local: 895.143 bloques, 21/21 carteles, 15 personajes, no reconstruye al reiniciar
+  (`tests/smoke_ba_corrientes.sh` CORRIENTES OK); trampas 0 trabados y 16 lugares clave alcanzables.
+- Falta: aplicarlo en el VPS.

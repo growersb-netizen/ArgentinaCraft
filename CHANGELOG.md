@@ -2,6 +2,20 @@
 
 ## Sin publicar (pre-V1.0)
 
+### Buenos Aires segunda tanda: Corrientes y Planetario (2026-12-12)
+- Se arma solo una vez (`ba-corrientes:v2`, ~895 mil bloques) cuando la primera tanda ya está. Rehace la calle Corrientes
+  entre la 9 de Julio y Paraná con veredas, cordones, faroles, paradas de colectivo, cruces de Suipacha y Paraná.
+- Pizzería Güerrín (horno, mostrador de porciones, barra, salón de arriba); Confitería La Ideal (piso damero, columnas,
+  vitral, mostrador de masas, milonga con orquesta y salón privado); Café La Paz; kiosco; librerías nueva y de usados con
+  sala de lectura; disquería.
+- Teatros con marquesina de letras: Gran Rex y San Martín (hall, boletería, candy, platea, pullman, escenario con telón,
+  araña) y Ópera, Astral y Lola Membrives (sala de costado). El San Martín tiene torre de 5 pisos con mirador.
+- Planetario Galileo Galilei: patas inclinadas, cúpula con estrellas, Cruz del Sur y Tres Marías, butacas en anillos,
+  proyector y escalera de entrada; meteorito; parque de Palermo con lago, puente, botes, Rosedal con pérgola y glorieta.
+- 15 personajes en su puesto (mozos, tanguera, libreros, disquero, kiosquero, acomodadores, actor, guía del Planetario)
+  que hablan y regalan porción de muzza, fainá, medialunas, alfajores, libros, discos y programas. 8 peatones nuevos.
+- Prueba nueva `tests/smoke_ba_corrientes.sh`; la revisión de trampas ahora también exige llegar a 16 lugares clave.
+
 ### Texturas Faithful 64x en el servidor (2026-12-12)
 - `scripts/textures.sh` baja Faithful 64x (Release 16, juego 1.26.70) de GitHub en un commit fijo, git verifica que sea
   ese commit, arma `faithful64.mcpack` (~46 MB) y lo suma a `resource_stack`. Es una sola capa para todos los mundos.

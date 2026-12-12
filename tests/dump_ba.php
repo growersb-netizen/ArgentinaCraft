@@ -29,6 +29,9 @@ if (isset($layout["buenos_aires"]["circuit"])) {
 if (class_exists(B\BuenosAiresCity::class)) {
     $parts["ciudad"] = fn() => B\BuenosAiresCity::ops($g);
 }
+if (class_exists(B\BaSegundaTanda::class)) {
+    $parts["corrientes2"] = fn() => B\BaSegundaTanda::ops($g);
+}
 $only = $argv[3] ?? null;
 $f = fopen($out, "w");
 foreach ($parts as $name => $fn) {
