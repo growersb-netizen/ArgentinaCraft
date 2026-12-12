@@ -46,7 +46,7 @@ final class DailyChallenges {
     }
 
     public static function today(): string {
-        return (new \DateTimeImmutable("now", new \DateTimeZone("America/Buenos_Aires")))->format("Ymd");
+        return (new \DateTimeImmutable("now", new \DateTimeZone("America/Argentina/Buenos_Aires")))->format("Ymd");
     }
 
     // ------------------------------------------------------------ lógica por id (se prueba sin servidor)
@@ -134,7 +134,7 @@ final class DailyChallenges {
         if ($last === $day) {
             return (int) ($this->db->getMeta("desafios:racha:" . $id) ?? "1");
         }
-        $date = \DateTimeImmutable::createFromFormat("!Ymd", $day, new \DateTimeZone("America/Buenos_Aires"));
+        $date = \DateTimeImmutable::createFromFormat("!Ymd", $day, new \DateTimeZone("America/Argentina/Buenos_Aires"));
         $yesterday = $date === false ? "" : $date->modify("-1 day")->format("Ymd");
         $streak = $last !== null && $last === $yesterday ? (int) ($this->db->getMeta("desafios:racha:" . $id) ?? "0") + 1 : 1;
         $this->db->setMeta("desafios:racha:" . $id, (string) $streak);
