@@ -52,6 +52,7 @@ final class DungeonGame {
     private array $state = [];
     /** @var array<string, float> */
     private array $roomEmptySince = [];
+    private ?\pocketmine\world\ChunkLoader $debugLoader = null;
     /** @var array<string, string> jugador => sala donde vuelve */
     private array $checkpoint = [];
     /** @var array<string, float> */
@@ -475,7 +476,7 @@ final class DungeonGame {
         if ($pieces) {
             $given[] = "armadura de hierro";
         }
-        $player->sendMessage(TF::GOLD . "Armero: " . TF::WHITE . ($given === []
+        $player->sendMessage(TF::GOLD . $this->plan::ARMERO_NAME . ": " . TF::WHITE . ($given === []
             ? "¡Ya estás listo, valiente! Si te faltan flechas o manzanas, volvé a hablarme."
             : "¡Bienvenido, valiente! Te doy " . self::joinList($given) . "."));
         $player->sendMessage(TF::GRAY . $this->plan::BRIEFING);
@@ -483,7 +484,7 @@ final class DungeonGame {
         $this->checkpoint[PlayerId::of($player)] ??= $this->plan::ENTRY_ROOM;
         $coins = $this->db->coins(PlayerId::of($player));
         if ($coins >= 100) {
-            $player->sendMessage(TF::GOLD . "Armero: " . TF::WHITE . "Tenés " . $coins . " monedas. ¿Querés algo mejor? Mirá lo que vendo.");
+            $player->sendMessage(TF::GOLD . $this->plan::ARMERO_NAME . ": " . TF::WHITE . "Tenés " . $coins . " monedas. ¿Querés algo mejor? Mirá lo que vendo.");
             ($this->openShop)($player);
         }
     }
@@ -522,7 +523,7 @@ final class DungeonGame {
         foreach (array_keys($this->plan::WAVES) as $room) {
             foreach ($this->plan::gateCells($g, $room) as [$x, $y, $z]) {
                 if ($world->isChunkLoaded($x >> 4, $z >> 4) || $world->loadChunk($x >> 4, $z >> 4) !== null) {
-                    $world->setBlockAt($x, $y, $z, VanillaBlocks::IRON_BARS());
+                    $world->setBlockAt($x, $y, $z, $this->plan::gateBlock());
                 }
             }
         }
@@ -575,6 +576,14 @@ final class DungeonGame {
                 }
             }
             return "vencidos";
+        }
+        // sin jugadores nadie mantiene cargada esa parte del mapa: la prueba la sostiene hasta el próximo reinicio
+        $this->debugLoader ??= new class implements \pocketmine\world\ChunkLoader {};
+        [$x1, $z1, $x2, $z2] = $this->plan::ARENAS[$room];
+        for ($cx = $x1 >> 4; $cx <= $x2 >> 4; $cx++) {
+            for ($cz = $z1 >> 4; $cz <= $z2 >> 4; $cz++) {
+                $world->registerChunkLoader($this->debugLoader, $cx, $cz);
+            }
         }
         $this->startFight($world, $g, $room, []);
         $this->dirty = true;

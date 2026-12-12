@@ -2,6 +2,26 @@
 
 ## Sin publicar (pre-V1.0)
 
+### Córdoba completa con la mazmorra de las Grutas de Ongamira (2026-12-12)
+- Motor de mazmorras reutilizable: `Build/DungeonPlan.php` (cada mazmorra es un plan: salas, oleadas, rejas, trampas,
+  carteles, premios); `DungeonGame` ahora juega cualquier plan. Las Catacumbas pasaron a ser un plan más.
+- `Build/CordobaCiudad.php` (`cordoba-completa:v1`, ~113 mil bloques) se arma sola una vez sobre la provincia base:
+  - `CordobaSierras`: el cono escalonado se reemplaza por un cerro redondeado con sendero en espiral iluminado, algarrobos,
+    espinillos, piedras y una cumbre con cruz, banco, fogón y bandera.
+  - `CordobaCentro`: Catedral (nave, crucero, cúpula, dos torres con campanas, pórtico, retablo, bancos), Cabildo
+    (recova, patio con aljibe, galería alta y sala capitular), Plaza San Martín (estatua ecuestre, fuentes, tipas,
+    jacarandás, tablado del cuarteto), Iglesia de la Compañía (bóveda de casco de barco), calle Obispo Trejo, Pasaje
+    Santa Catalina y La Cañada con puentes.
+  - `CarlosPaz`: costanera del lago San Roque con puestos, muelle y botes cisne, el Reloj Cucú (marca la hora de
+    Argentina; el pájaro sale cada 5 minutos y en punto canta la hora) y el dique San Roque con paseo arriba y el río.
+  - `Ongamira`: mazmorra en el acantilado de arenisca roja con 4 salas de pelea (Grieta, Cueva de los Pumas, Arroyo de las
+    flechas y el Guardián de Piedra, que llama a los pumas), sala de pinturas rupestres, tesoro y El Baqueano como armero.
+  - 9 personajes que hablan y regalan cosas (`CordobaTalk`): guías de Catedral, Cabildo y Compañía, el Cuartetero, la
+    Alfajorera, el Heladero, el Relojero (dice la hora real), el Guardaparque y la guía de las pinturas. 21 carteles.
+- Monstruos nuevos: Puma y Guardián de Piedra (jefe de 200 de vida).
+- Pruebas: `tests/smoke_cordoba.sh` (comando `/acmazmorra`), caso `cordoba` en `tests/dump_build.php` y revisión de
+  lugares donde trabarse (`trap_check.py`): 52.787 lugares alcanzables, 0 trabados.
+
 ### Desafíos del día (2026-12-12)
 - `Core/DailyChallenges.php`: cada jugador tiene 3 desafíos por día (hora de Argentina), elegidos de una lista de 10 y
   fijos para ese día: monstruos y Rey de las Catacumbas, visitar 3 provincias distintas, hablar con 5 personajes,

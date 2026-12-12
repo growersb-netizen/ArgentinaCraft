@@ -55,6 +55,9 @@ use ArgentinaCraft\Core\Build\Bombonera;
 use ArgentinaCraft\Core\Build\AdventureSites;
 use ArgentinaCraft\Core\Build\Castle;
 use ArgentinaCraft\Core\Build\Catacumbas;
+use ArgentinaCraft\Core\Build\CordobaCiudad;
+use ArgentinaCraft\Core\Build\CordobaTalk;
+use ArgentinaCraft\Core\Build\CarlosPaz;
 use ArgentinaCraft\Core\Entity\AttractionActor;
 use ArgentinaCraft\Core\Build\NightLighting;
 use ArgentinaCraft\Core\Entity\CityWalker;
@@ -111,6 +114,13 @@ class Main extends PluginBase implements Listener {
     private ?StadiumGame $stadium = null;
     private ?DungeonGame $catacumbas = null;
     private bool $catacumbasBuilding = false;
+    /** Ciudades completas de las provincias, cada una con su mazmorra. */
+    private const PROVINCE_CITIES = [CordobaCiudad::class];
+    /** @var array<string, DungeonGame> mazmorras de las provincias, por mundo */
+    private array $provinceDungeons = [];
+    private ?string $provinceBuilding = null;
+    private string $cucuMinute = "";
+    private int $cucuHideAt = 0;
     private bool $penaltyBuilding = false;
     private ?string $detailBuilding = null;
     private bool $laBocaBuilding = false;
@@ -181,6 +191,13 @@ class Main extends PluginBase implements Listener {
             fn(Player $player) => $this->celebrateDiscovery($player),
             fn(Player $player) => $this->teleportToCastle($player),
             fn(Player $player) => $this->openShop($player, "armas"), Catacumbas::class);
+        foreach (self::PROVINCE_CITIES as $city) {
+            $plan = $city::dungeon();
+            $this->provinceDungeons[$city::WORLD] = new DungeonGame($this, $this->db,
+                fn(Player $player) => $this->celebrateDiscovery($player),
+                fn(Player $player) => $this->leaveProvinceDungeon($player, $plan),
+                fn(Player $player) => $this->openShop($player, "armas"), $plan);
+        }
         $this->pets = new Pets($this->db);
         $this->challenges = new DailyChallenges($this->db,
             fn(Player $player): ?string => $this->pets?->active($player),
@@ -193,7 +210,11 @@ class Main extends PluginBase implements Listener {
         }), 20);
         $this->getScheduler()->scheduleRepeatingTask(new \pocketmine\scheduler\ClosureTask(function (): void {
             $this->catacumbas?->tick();
+            foreach ($this->provinceDungeons as $game) {
+                $game->tick();
+            }
         }), 10);
+        $this->getScheduler()->scheduleRepeatingTask(new \pocketmine\scheduler\ClosureTask(fn() => $this->tickCucu()), 20);
         $this->loadQuests();
         $this->loadShop();
         $this->models = $this->readJson("content/construction/models.json")["models"] ?? [];
@@ -225,6 +246,8 @@ class Main extends PluginBase implements Listener {
             $this->refreshBaStaff(true);
             $this->refreshCatacumbas();
             $this->refreshCatacumbasStaff(true);
+            $this->refreshProvinceCities();
+            $this->refreshProvinceStaff(true);
         }), 20);
         $this->getScheduler()->scheduleRepeatingTask(new \pocketmine\scheduler\ClosureTask(function (): void {
             $this->refreshGuides();
@@ -247,6 +270,8 @@ class Main extends PluginBase implements Listener {
             $this->refreshBaStaff();
             $this->refreshCatacumbas();
             $this->refreshCatacumbasStaff();
+            $this->refreshProvinceCities();
+            $this->refreshProvinceStaff();
         }), 40);
         $this->getLogger()->info("ArgentinaCraft Core listo. Portales: " . ($this->portals?->count() ?? 0) . ", provincias: " . count(self::PROVINCES));
     }
@@ -379,6 +404,9 @@ class Main extends PluginBase implements Listener {
             $this->stadium?->clear($player);
         }
         $this->catacumbas?->shutdown();
+        foreach ($this->provinceDungeons as $game) {
+            $game->shutdown();
+        }
         $this->pets?->shutdown();
         foreach (array_merge($this->guides, $this->wildlife, $this->pedestrians, $this->residents) as $entity) {
             if (!$entity->isClosed()) {
@@ -564,6 +592,11 @@ class Main extends PluginBase implements Listener {
         if ($this->catacumbas?->handleDamage($e) === true) {
             return;
         }
+        foreach ($this->provinceDungeons as $game) {
+            if ($game->handleDamage($e)) {
+                return;
+            }
+        }
         $e->cancel();
         if ($e->getCause() === EntityDamageEvent::CAUSE_VOID) {
             $this->teleportToHub($victim, true);
@@ -602,6 +635,10 @@ class Main extends PluginBase implements Listener {
             return;
         }
         if ($name === Castle::WORLD && $tile instanceof Sign && $this->catacumbas?->interactSign($player, $p, $tile) === true) {
+            $e->cancel();
+            return;
+        }
+        if ($tile instanceof Sign && isset($this->provinceDungeons[$name]) && $this->provinceDungeons[$name]->interactSign($player, $p, $tile)) {
             $e->cancel();
             return;
         }
@@ -1852,6 +1889,186 @@ class Main extends PluginBase implements Listener {
         $this->getLogger()->info("Catacumbas: el armero está en su puesto");
     }
 
+    /** Ciudades completas de las provincias (Córdoba: sierras, centro, Carlos Paz y las Grutas de Ongamira). */
+    private function refreshProvinceCities(): void {
+        if ($this->db === null || $this->provinceBuilding !== null) {
+            return;
+        }
+        foreach (self::PROVINCE_CITIES as $city) {
+            $name = $city::WORLD;
+            if ($this->db->getMeta($city::META) === "ready" || $this->db->getMeta("built:" . $name) === null
+                || $this->db->getMeta("night-lighting:v1:" . $name) === null
+                || $this->db->getMeta("interiors:v1:" . $name) === null
+                || (isset($this->layout[$name]["circuit"]) && $this->db->getMeta("circuit:v1:" . $name) === null)) {
+                continue;
+            }
+            $world = $this->getServer()->getWorldManager()->getWorldByName($name);
+            if ($world === null) {
+                continue;
+            }
+            $this->provinceBuilding = $name;
+            $this->getLogger()->info($city::NAME . " completa: empezando la construcción");
+            // Los carteles que ya están (exhibiciones, circuito) no se pisan.
+            $ops = static function (int $g) use ($world, $city): \Generator {
+                foreach ($city::ops($g) as $op) {
+                    if ($world->getBlockAt($op[0], $op[1], $op[2]) instanceof \pocketmine\block\BaseSign) {
+                        continue;
+                    }
+                    yield $op;
+                }
+            };
+            BuildRunner::start($this, $world, $city::BOUNDS, $ops,
+                function (bool $ok, string $reason) use ($world, $city): void {
+                    $this->provinceBuilding = null;
+                    if (!$ok) {
+                        $this->getLogger()->error($city::NAME . " completa: " . $reason);
+                        return;
+                    }
+                    $y = $world->getSpawnLocation()->getFloorY();
+                    $placed = 0;
+                    $total = 0;
+                    $signs = [];
+                    foreach ($city::signs() as [$x, $z, $title, $detail]) {
+                        $signs[] = [$x, $y, $z, $title, $detail];
+                    }
+                    foreach ($city::dungeon()::signs($y - 1) as $s) {
+                        $signs[] = array_slice($s, 0, 5);
+                    }
+                    foreach ($signs as [$x, $sy, $z, $title, $detail]) {
+                        $total++;
+                        if (Wayfinding::placeSign($world, $x, $sy, $z, $title, $detail)) {
+                            $placed++;
+                        } else {
+                            $this->getLogger()->warning($city::NAME . " completa: no pude poner el cartel de " . $title);
+                        }
+                    }
+                    $world->save(true);
+                    $this->db?->setMeta($city::META, "ready");
+                    $this->getLogger()->info($city::NAME . " completa: listo, " . $placed . "/" . $total . " carteles (" . $reason . ")");
+                    $this->refreshProvinceStaff(true);
+                }, 2500);
+            return;
+        }
+    }
+
+    /** Guías, vendedores y el armero de cada provincia completa. */
+    private function refreshProvinceStaff(bool $load = false): void {
+        foreach (self::PROVINCE_CITIES as $city) {
+            if ($this->db?->getMeta($city::META) !== "ready") {
+                continue;
+            }
+            $world = $this->getServer()->getWorldManager()->getWorldByName($city::WORLD);
+            if ($world === null) {
+                continue;
+            }
+            $air = VanillaBlocks::AIR()->getTypeId();
+            $g = $world->getSpawnLocation()->getFloorY() - 1;
+            $plan = $city::dungeon();
+            $game = $this->provinceDungeons[$city::WORLD] ?? null;
+            [$ax, $az, $ayaw] = $plan::ARMERO;
+            $staff = $city::staff($g);
+            $staff[] = ["armero", $ax, $plan::floor($g) + 1, $az, $ayaw, $plan::ARMERO_NAME, "8b5a2b", ""];
+            $spawned = 0;
+            foreach ($staff as [$id, $x, $y, $z, $yaw, $name, $uniform, $kind]) {
+                $key = $city::WORLD . ":" . $id;
+                if (isset($this->guides[$key]) && !$this->guides[$key]->isClosed()) {
+                    continue;
+                }
+                if ($load) {
+                    $world->loadChunk($x >> 4, $z >> 4);
+                }
+                if (!$world->isChunkLoaded($x >> 4, $z >> 4)
+                    || !$world->getBlockAt($x, $y - 1, $z)->isSolid()
+                    || $world->getBlockAt($x, $y, $z)->getTypeId() !== $air
+                    || $world->getBlockAt($x, $y + 1, $z)->getTypeId() !== $air) {
+                    continue;
+                }
+                $talk = $kind === ""
+                    ? static function (Player $player) use ($game): void {
+                        $game?->armero($player);
+                    }
+                    : static function (Player $player) use ($kind, $name): void {
+                        CordobaTalk::open($player, $kind, $name);
+                    };
+                $guide = new Guide(new Location($x + 0.5, $y, $z + 0.5, $world, $yaw, 0), $key, $name, $uniform, $talk);
+                $this->guides[$key] = $guide;
+                $guide->spawnToAll();
+                $spawned++;
+            }
+            if ($spawned > 0) {
+                $this->getLogger()->info($city::NAME . " completa: " . $spawned . " personajes en su puesto");
+            }
+        }
+    }
+
+    /** Al salir de una mazmorra de provincia, quedás en la puerta, afuera de la cueva. */
+    private function leaveProvinceDungeon(Player $player, string $plan): void {
+        $world = $this->getServer()->getWorldManager()->getWorldByName($plan::WORLD);
+        if ($world === null) {
+            $this->teleportToHub($player);
+            return;
+        }
+        [$x, $z, $yaw] = $plan::OUTSIDE;
+        $y = $world->getSpawnLocation()->getFloorY();
+        $player->teleport(new Location($x + 0.5, $y, $z + 0.5, $world, $yaw, 0));
+    }
+
+    /** El Reloj Cucú de Carlos Paz: marca la hora de Argentina y el pájaro sale cada 5 minutos. */
+    private function tickCucu(): void {
+        if ($this->db?->getMeta(CordobaCiudad::META) !== "ready") {
+            return;
+        }
+        $world = $this->getServer()->getWorldManager()->getWorldByName(CordobaCiudad::WORLD);
+        [$cx, , $cz] = CarlosPaz::CLOCK;
+        if ($world === null || !$world->isChunkLoaded($cx >> 4, $cz >> 4)) {
+            $this->cucuMinute = "";
+            return;
+        }
+        $g = $world->getSpawnLocation()->getFloorY() - 1;
+        $now = CordobaTalk::argentinaTime();
+        $h = (int) $now->format("G");
+        $m = (int) $now->format("i");
+        $tick = $this->getServer()->getTick();
+        if ($this->cucuHideAt > 0 && $tick >= $this->cucuHideAt) {
+            $this->cucuHideAt = 0;
+            foreach (CarlosPaz::bird($g, false) as [$x, $y, $z, $b]) {
+                $world->setBlockAt($x, $y, $z, $b);
+            }
+        }
+        $key = $h . ":" . $m;
+        if ($key === $this->cucuMinute) {
+            return;
+        }
+        $first = $this->cucuMinute === "";
+        $this->cucuMinute = $key;
+        $this->drawClock($world, $g, $h, $m);
+        if ($first || $m % 5 !== 0) {
+            return;
+        }
+        foreach (CarlosPaz::bird($g, true) as [$x, $y, $z, $b]) {
+            $world->setBlockAt($x, $y, $z, $b);
+        }
+        $this->cucuHideAt = $tick + 80;
+        $times = $m === 0 ? (($h % 12) === 0 ? 12 : $h % 12) : 1;
+        [$bx, $by, $bz] = CarlosPaz::BIRD;
+        $center = new Vector3($bx - 1, $g + $by, $bz);
+        foreach ($world->getPlayers() as $player) {
+            if ($player->getPosition()->distance($center) > 40) {
+                continue;
+            }
+            $player->sendTip(TF::YELLOW . str_repeat("¡Cucú! ", min($times, 12)));
+            for ($i = 0; $i < min($times, 3); $i++) {
+                $world->addSound($center, new \pocketmine\world\sound\NoteSound(\pocketmine\world\sound\NoteInstrument::FLUTE(), 19 - $i * 4), [$player]);
+            }
+        }
+    }
+
+    private function drawClock(World $world, int $g, int $h, int $m): void {
+        foreach (CarlosPaz::hands($g, $h, $m) as [$x, $y, $z, $b]) {
+            $world->setBlockAt($x, $y, $z, $b);
+        }
+    }
+
     public function teleportToCastle(Player $player): void {
         $world = $this->getServer()->getWorldManager()->getWorldByName(Castle::WORLD);
         if ($world === null || $this->db?->getMeta(Castle::META) !== "ready") {
@@ -2192,6 +2409,41 @@ class Main extends PluginBase implements Listener {
                 $state[] = $room . "=" . $v;
             }
             $sender->sendMessage("catacumbas " . $out . " | " . implode(" ", $state));
+            return true;
+        }
+        if ($cmd === "acmazmorra") {
+            // prueba automática: /acmazmorra <provincia> <sala> <pelear|herir|ganar|estado>  ;  /acmazmorra cordoba reloj <h> <m>
+            if (($args[0] ?? "") === CordobaCiudad::WORLD && ($args[1] ?? "") === "reloj" && count($args) === 4) {
+                $world = $this->getServer()->getWorldManager()->getWorldByName(CordobaCiudad::WORLD);
+                if ($world === null) {
+                    return true;
+                }
+                [$cx, $cy, $cz] = CarlosPaz::CLOCK;
+                $world->loadChunk($cx >> 4, $cz >> 4);
+                $g = $world->getSpawnLocation()->getFloorY() - 1;
+                $this->drawClock($world, $g, (int) $args[2], (int) $args[3]);
+                $name = static fn(int $dy, int $dz): string => $world->getBlockAt($cx - 1, $g + $cy + $dy, $cz + $dz)->getName();
+                $sender->sendMessage("reloj centro=" . $name(0, 0) . " arriba=" . $name(3, 0) . " norte=" . $name(0, -2));
+                $this->cucuMinute = "";
+                return true;
+            }
+            $game = $this->provinceDungeons[$args[0] ?? ""] ?? null;
+            if ($game === null || count($args) !== 3) {
+                $sender->sendMessage("Uso: /acmazmorra <" . implode("|", array_keys($this->provinceDungeons)) . "> <sala> <pelear|herir|ganar|estado>");
+                return true;
+            }
+            $out = match ($args[2]) {
+                "pelear" => $game->debugFight($args[1], false),
+                "ganar" => $game->debugFight($args[1], true),
+                "herir" => $game->debugHurtKing(),
+                default => "",
+            };
+            $game->debugSettle($args[1]);
+            $state = [];
+            foreach ($game->debugState() as $room => $v) {
+                $state[] = $room . "=" . $v;
+            }
+            $sender->sendMessage("mazmorra " . $args[0] . " " . $out . " | " . implode(" ", $state));
             return true;
         }
         if (!($sender instanceof Player)) {

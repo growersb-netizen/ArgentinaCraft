@@ -98,3 +98,9 @@ Reglas del bloqueo: no desactivar auth, no abrir puertos a ciegas, no tocar mund
 - 3 desafíos por jugador por día con monedas, premio extra por hacer los 3 y por días seguidos (ver CHANGELOG).
 - `tests/unit_test.php` UNIT OK y `tests/smoke_desafios.sh` DESAFIOS OK; tienda y Catacumbas se volvieron a probar OK.
 - Falta: aplicarlo en el VPS. Después: Córdoba, Mendoza y Misiones completas, cada una con su mazmorra y jefe.
+
+## Córdoba completa (2026-12-12)
+- Sierras, centro histórico, Carlos Paz con Reloj Cucú y dique, y la mazmorra de las Grutas de Ongamira con su jefe.
+- Se construye sola una vez (`cordoba-completa:v1`). 21 carteles, 9 personajes + El Baqueano.
+- Verificado: `smoke_cordoba.sh`, `trap_check.py` (0 trabados), unit, quest, catacumbas, desafíos y tienda.
+- Pendiente: Mendoza y Misiones con el mismo esquema (`PROVINCE_CITIES` en Main.php).

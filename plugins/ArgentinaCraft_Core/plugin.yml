@@ -85,6 +85,10 @@ commands:
     description: "Prueba de las Catacumbas (salas, monstruos y rejas)"
     usage: "/accatacumbas <sala> <pelear|herir|ganar|estado>"
     permission: argentinacraft.admin
+  acmazmorra:
+    description: "Prueba de las mazmorras de las provincias"
+    usage: "/acmazmorra <provincia> <sala> <pelear|herir|ganar|estado>"
+    permission: argentinacraft.admin
 
 permissions:
   argentinacraft.teleport.hub:

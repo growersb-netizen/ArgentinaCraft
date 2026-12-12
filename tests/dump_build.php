@@ -13,6 +13,35 @@ $gen = match ($what) {
         yield from \ArgentinaCraft\Core\Build\Castle::ops(63);
         yield from \ArgentinaCraft\Core\Build\Catacumbas::ops(63, true);
     })(),
+    // el cono viejo de Córdoba y encima el cerro nuevo (que lo borra)
+    "sierras" => (static function (): \Generator {
+        for ($i = 1; $i <= 20; $i++) {
+            yield from \ArgentinaCraft\Core\Build\Primitives::cylinder(-45, -45, 3 + $i, 3 + $i, 22 - $i, \pocketmine\block\VanillaBlocks::STONE());
+        }
+        yield [-45, 24, -45, \pocketmine\block\VanillaBlocks::SEA_LANTERN()];
+        yield from \ArgentinaCraft\Core\Build\CordobaSierras::ops(3);
+    })(),
+    "centro" => \ArgentinaCraft\Core\Build\CordobaCentro::ops(3),
+    "carlospaz" => (static function (): \Generator {
+        yield from \ArgentinaCraft\Core\Build\Primitives::disc(60, 60, 3, 22, \pocketmine\block\VanillaBlocks::SAND());
+        yield from \ArgentinaCraft\Core\Build\Primitives::disc(60, 60, 3, 20, \pocketmine\block\VanillaBlocks::WATER());
+        yield from \ArgentinaCraft\Core\Build\CarlosPaz::ops(3);
+    })(),
+    "ongamira" => \ArgentinaCraft\Core\Build\Ongamira::ops(3, true),
+    // Córdoba entera: lo que ya estaba (llegada, cono, lago, Manzana, detalles, interiores, luces, circuito) y encima la ciudad completa
+    "cordoba" => (static function () use ($src): \Generator {
+        $cfg = json_decode(file_get_contents(dirname($src, 3) . "/content/worlds/layout.json"), true);
+        $cfg = $cfg["worlds"]["cordoba"] ?? $cfg["cordoba"];
+        yield from \ArgentinaCraft\Core\Build\ProvinceBlueprints::ops("cordoba", 3, $cfg);
+        yield from \ArgentinaCraft\Core\Build\ArchitecturalDetail::ops("cordoba", 3);
+        yield from \ArgentinaCraft\Core\Build\Interiors::ops("cordoba", 3);
+        yield from \ArgentinaCraft\Core\Build\NightLighting::ops("cordoba", 3);
+        yield from \ArgentinaCraft\Core\Build\Circuit::ops(3, $cfg["circuit"]);
+        yield from \ArgentinaCraft\Core\Build\CordobaSierras::ops(3);
+        yield from \ArgentinaCraft\Core\Build\CordobaCentro::ops(3);
+        yield from \ArgentinaCraft\Core\Build\CarlosPaz::ops(3);
+        yield from \ArgentinaCraft\Core\Build\Ongamira::ops(3, true);
+    })(),
 };
 $f = fopen($out, "w");
 foreach ($gen as [$x, $y, $z, $b]) {

@@ -53,6 +53,12 @@ abstract class DungeonPlan {
     public const CHECKPOINTS = [];
     /** @var array{int, int, int} [x, z, yaw] */
     public const ARMERO = [0, 0, 0];
+    public const ARMERO_NAME = "Armero";
+
+    /** De qué está hecha una reja cerrada (se abre al ganar la sala). */
+    public static function gateBlock(): \pocketmine\block\Block {
+        return \pocketmine\block\VanillaBlocks::IRON_BARS();
+    }
 
     /** Subtítulo al entrar a una sala. */
     abstract public static function subtitle(string $room, bool $cleared): string;

@@ -39,6 +39,7 @@ abstract class Monster extends Living implements NeverSavedWithChunkEntity {
     protected const HEIGHT = 1.9;
     protected const WIDTH = 0.6;
     protected const NAME = "Monstruo";
+    protected const SCALE = 1.0;
 
     private ?Player $target = null;
     private int $nextThink = 0;
@@ -51,6 +52,9 @@ abstract class Monster extends Living implements NeverSavedWithChunkEntity {
         $this->setCanSaveWithChunk(false);
         $this->setMaxHealth(static::HP);
         $this->setHealth(static::HP);
+        if (static::SCALE !== 1.0) {
+            $this->setScale(static::SCALE);
+        }
         $this->nextShot = mt_rand(20, 50);
     }
 
@@ -62,6 +66,8 @@ abstract class Monster extends Living implements NeverSavedWithChunkEntity {
             "arana" => new CatSpider($location, $room, $arena),
             "aranita" => new CatCaveSpider($location, $room, $arena),
             "rey" => new CatKing($location, $room, $arena),
+            "puma" => new CatPuma($location, $room, $arena),
+            "guardian" => new StoneGuardian($location, $room, $arena),
         };
     }
 
@@ -273,6 +279,20 @@ final class CatCaveSpider extends Monster {
     public static function getNetworkTypeId(): string { return EntityIds::CAVE_SPIDER; }
 }
 
+/** Puma de las sierras: rápido y bajito, salta encima. */
+final class CatPuma extends Monster {
+    protected const HP = 18;
+    protected const SPEED = 0.19;
+    protected const DAMAGE = 3.0;
+    protected const ATTACK_TICKS = 18;
+    protected const KNOCKBACK = 0.5;
+    protected const HEIGHT = 0.7;
+    protected const WIDTH = 0.6;
+    protected const SCALE = 1.5;
+    protected const NAME = "Puma";
+    public static function getNetworkTypeId(): string { return EntityIds::OCELOT; }
+}
+
 /**
  * Jefe final de una mazmorra: más grande, con su barra de vida arriba de la cabeza. Lo maneja DungeonGame
  * (refuerzos cuando se va quedando sin vida, y el premio cuando cae).
@@ -285,7 +305,6 @@ abstract class Boss extends Monster {
 
     public function __construct(Location $location, string $room, array $arena) {
         parent::__construct($location, $room, $arena);
-        $this->setScale(static::SCALE);
         $this->setNameTagAlwaysVisible(true);
         $this->dressUp();
         $this->showHealth();
@@ -336,4 +355,21 @@ final class CatKing extends Boss {
     protected function dressUp(): void {
         $this->getArmorInventory()->setHelmet(VanillaItems::GOLDEN_HELMET());
     }
+}
+
+/** El Guardián de Piedra de Ongamira: un gigante de piedra lento que pega muy fuerte. */
+final class StoneGuardian extends Boss {
+    public const MAX = 200;
+    protected const HP = self::MAX;
+    protected const SPEED = 0.085;
+    protected const DAMAGE = 6.0;
+    protected const ATTACK_TICKS = 30;
+    protected const KNOCKBACK = 1.0;
+    protected const SIGHT = 30.0;
+    protected const HEIGHT = 2.7;
+    protected const WIDTH = 1.4;
+    protected const SCALE = 1.15;
+    protected const NAME = "Guardián de Piedra";
+
+    public static function getNetworkTypeId(): string { return EntityIds::IRON_GOLEM; }
 }
