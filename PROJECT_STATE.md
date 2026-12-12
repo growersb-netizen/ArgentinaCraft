@@ -48,3 +48,9 @@ Hechos verificados:
 - Referencia local (mismo PHP pmmp 8.3, mismo phar): sin extensión `webrtc`; el motor avisa que NetherNet no está disponible y que RakNet está obsoleto; transporte por defecto `nethernet,raknet`, por lo que solo RakNet queda activo.
 Sin verificar: el VPS real (proceso, PHP, logs de 00:12:58Z y 01:58:05Z) — se revisa con `scripts/diag.sh a|b`; etapa del handshake — `scripts/diag.sh c`.
 Reglas del bloqueo: no desactivar auth, no abrir puertos a ciegas, no tocar mundos; no dar AC-15 por resuelto hasta que Noah entre desde su dispositivo.
+
+## Actualización del motor a 26.70 (2026-12-12)
+- Causa: Bedrock 26.70 salió el 2026-12-08; el VPS corría Axolotl-PM 5.52.0 (solo 26.60), así que el celular y la PC de Noah ya no entraban.
+- Arreglo: Axolotl-PM 5.53.0 (tag 5.53.0, SHA-256 `b10e85ef…4b36`), fijado en `scripts/engine.env` a la URL del tag (ya no `latest`).
+- Verificado localmente (mismo PHP pmmp 8.3): arranca como `versión de servidor v26.70`, `tests/smoke_autobuild.sh` AUTOBUILD OK, unit/quest/kart OK.
+- `scripts/update-engine.sh` probado en simulación (5.52.0 → 5.53.0 con mundos existentes, y vuelta atrás). Falta: correrlo en el VPS y confirmar entrada real de Noah.

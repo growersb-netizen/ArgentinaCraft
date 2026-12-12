@@ -4,6 +4,7 @@
 |---|---|---|---|
 | Motor arranca | scripts/install+start | arranque real en Linux x86_64 (2026-12-06): `¡Listo (1.0s)!`, apagado limpio | ✅ verificado |
 | Servidor responde por red | RakNet UDP 19132 | ping RakNet local devuelve MOTD, MC 1.26.60, protocolo 2225 | ✅ verificado (sin cliente real) |
+| Compatible con Bedrock 26.70 (2026-12-12) | Axolotl-PM 5.53.0 + scripts/update-engine.sh | arranque local `v26.70`, smoke_autobuild OK, update simulado con vuelta atrás | 🟡 falta aplicar en VPS y probar con Noah |
 | Conexión de cliente real (Android/iOS/Windows) | — | requiere dispositivo de Noah | ⏳ pendiente |
 | Autenticación Xbox | server.properties | ninguna | 🟡 configurado |
 | Plugin como PHAR | scripts/build-plugin.sh | PHAR generado y `Cargando ArgentinaCraft_Core v1.0.0` en el motor | ✅ carga (funcionalidad aún sin probar con jugador) |
