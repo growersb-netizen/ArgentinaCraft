@@ -90,8 +90,9 @@ abstract class Monster extends Living implements NeverSavedWithChunkEntity {
     }
 
     public function attack(EntityDamageEvent $source): void {
-        // en las catacumbas no hay caídas ni ahogos: solo se los vence peleando
-        if (!in_array($source->getCause(), [EntityDamageEvent::CAUSE_ENTITY_ATTACK, EntityDamageEvent::CAUSE_PROJECTILE], true)) {
+        // en las catacumbas no hay caídas ni ahogos: solo se los vence peleando (el fuego de una espada de netherita, sí)
+        if (!in_array($source->getCause(), [EntityDamageEvent::CAUSE_ENTITY_ATTACK, EntityDamageEvent::CAUSE_PROJECTILE,
+            EntityDamageEvent::CAUSE_FIRE_TICK], true)) {
             $source->cancel();
             return;
         }

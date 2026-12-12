@@ -70,12 +70,14 @@ final class CatacumbasGame {
     /**
      * @param \Closure(Player): void $celebrate
      * @param \Closure(Player): void $toCastle
+     * @param \Closure(Player): void $openShop
      */
     public function __construct(
         private PluginBase $plugin,
         private Database $db,
         private \Closure $celebrate,
         private \Closure $toCastle,
+        private \Closure $openShop,
     ) {
     }
 
@@ -315,6 +317,7 @@ final class CatacumbasGame {
                 $player->sendMessage(TF::GOLD . "+" . $coins . " monedas.");
             }
             $player->sendMessage(TF::GREEN . "Pasá al tesoro: la reja detrás del trono está abierta.");
+            $player->sendMessage(TF::AQUA . "Con tus monedas comprá armas, armaduras o una mascota: hablale al armero o abrí la Tienda en el menú.");
             $world->addSound($player->getPosition(), new TotemUseSound(), [$player]);
             ($this->celebrate)($player);
         }
@@ -477,6 +480,11 @@ final class CatacumbasGame {
         $player->sendMessage(TF::GRAY . "Adelante hay 4 salas: zombis, flechas, arañas y el Rey. Cada reja se abre cuando vencés a todos.");
         $player->sendMessage(TF::GRAY . "Si te ganan no perdés nada: volvés a la última sala que ganaste. Comé manzana dorada si te queda poca vida.");
         $this->checkpoint[PlayerId::of($player)] ??= "armeria";
+        $coins = $this->db->coins(PlayerId::of($player));
+        if ($coins >= 100) {
+            $player->sendMessage(TF::GOLD . "Armero: " . TF::WHITE . "Tenés " . $coins . " monedas. ¿Querés algo mejor? Mirá lo que vendo.");
+            ($this->openShop)($player);
+        }
     }
 
     public function interactSign(Player $player, Position $position, Sign $tile): bool {

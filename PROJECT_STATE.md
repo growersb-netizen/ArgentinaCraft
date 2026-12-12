@@ -86,4 +86,10 @@ Reglas del bloqueo: no desactivar auth, no abrir puertos a ciegas, no tocar mund
   trampas, jefe final y premio (ver CHANGELOG). Revisión de trampas OK y `tests/smoke_catacumbas.sh` OK en runtime/.
 - No probado con un jugador real: cuánto pegan y cuánto aguantan los monstruos. Si es muy difícil o muy fácil para Noah,
   se ajustan HP/DAMAGE en `Entity/Monster.php`.
+- Aplicado en el VPS (2026-12-12), aprobado por Rodri.
+
+## Tienda con armas, armaduras y mascotas (2026-12-12)
+- Rodri pidió las 3 ideas (gastar monedas, desafíos diarios, más mazmorras) y terminar Córdoba, Mendoza y Misiones.
+  Orden: tienda → desafíos diarios → provincias completas, cada una con su mazmorra.
+- Tienda lista: `tests/smoke_tienda.sh` TIENDA OK. No probado con un jugador real (cómo se ven las mascotas en el celular).
 - Falta: aplicarlo en el VPS.

@@ -23,6 +23,10 @@ use pocketmine\event\block\BlockPlaceEvent;
 use pocketmine\event\entity\EntityDamageEvent;
 use pocketmine\player\GameMode;
 use pocketmine\item\StringToItemParser;
+use pocketmine\item\Armor;
+use pocketmine\item\Item;
+use pocketmine\item\enchantment\EnchantmentInstance;
+use pocketmine\item\enchantment\StringToEnchantmentParser;
 use pocketmine\world\WorldCreationOptions;
 use pocketmine\world\World;
 use pocketmine\world\generator\Flat;
@@ -121,6 +125,11 @@ class Main extends PluginBase implements Listener {
     private ?Engine $engine = null;
     /** @var array<string,array<string,mixed>> artículos de la tienda por id */
     private array $shop = [];
+    /** @var list<array{id: string, name: string}> */
+    private array $shopCategories = [];
+    private ?Pets $pets = null;
+    /** @var list<Entity> */
+    private array $probePets = [];
     /** @var array<string,mixed> */
     private array $layout = [];
 
@@ -163,7 +172,12 @@ class Main extends PluginBase implements Listener {
         $this->stadium = new StadiumGame($this, $this->db);
         $this->catacumbas = new CatacumbasGame($this, $this->db,
             fn(Player $player) => $this->celebrateDiscovery($player),
-            fn(Player $player) => $this->teleportToCastle($player));
+            fn(Player $player) => $this->teleportToCastle($player),
+            fn(Player $player) => $this->openShop($player, "armas"));
+        $this->pets = new Pets($this->db);
+        $this->getScheduler()->scheduleRepeatingTask(new \pocketmine\scheduler\ClosureTask(function (): void {
+            $this->pets?->tick($this->shop, array_values($this->getServer()->getOnlinePlayers()));
+        }), 20);
         $this->getScheduler()->scheduleRepeatingTask(new \pocketmine\scheduler\ClosureTask(function (): void {
             $this->catacumbas?->tick();
         }), 10);
@@ -263,7 +277,12 @@ class Main extends PluginBase implements Listener {
                 $this->shop[(string) $it["id"]] = $it;
             }
         }
-        $this->getLogger()->info("Tienda: " . count($this->shop) . " artículos (solo cosméticos)");
+        foreach (($eco["categories"] ?? []) as $c) {
+            if (isset($c["id"], $c["name"])) {
+                $this->shopCategories[] = ["id" => (string) $c["id"], "name" => (string) $c["name"]];
+            }
+        }
+        $this->getLogger()->info("Tienda: " . count($this->shop) . " artículos en " . count($this->shopCategories) . " secciones");
     }
 
     /** Crea un mundo plano vacío si no existe (el mundo libre no se construye). */
@@ -346,6 +365,7 @@ class Main extends PluginBase implements Listener {
             $this->stadium?->clear($player);
         }
         $this->catacumbas?->shutdown();
+        $this->pets?->shutdown();
         foreach (array_merge($this->guides, $this->wildlife, $this->pedestrians, $this->residents) as $entity) {
             if (!$entity->isClosed()) {
                 $entity->close();
@@ -387,6 +407,7 @@ class Main extends PluginBase implements Listener {
         unset($this->workshopRequests[$id], $this->activeCircuits[$id]);
         $this->endPenaltyRound($event->getPlayer());
         $this->stadium?->clear($event->getPlayer());
+        $this->pets?->remove($event->getPlayer());
         $this->portals?->forget($event->getPlayer());
         foreach ($this->guides as $guide) {
             $guide->forget($event->getPlayer());
@@ -2078,6 +2099,10 @@ class Main extends PluginBase implements Listener {
         if ($cmd === "acprobe") {
             return $this->cmdProbe($sender, $args);
         }
+        if ($cmd === "actienda") {
+            // prueba automática: arma cada artículo de la tienda sin jugador y hace aparecer cada mascota en el castillo
+            return $this->cmdShopProbe($sender, $args[0] ?? "armar");
+        }
         if ($cmd === "accatacumbas") {
             // prueba automática: /accatacumbas <sala> <pelear|herir|ganar|estado>
             $game = $this->catacumbas;
@@ -2504,25 +2529,128 @@ class Main extends PluginBase implements Listener {
         $player->sendMessage(TF::GREEN . "Mundo libre: acá podés construir lo que quieras. Con /hub volvés.");
     }
 
-    // ---------------------------------------------------------------- tienda (solo cosméticos)
+    // ---------------------------------------------------------------- tienda (armas, armaduras, mascotas y cosas para lucir)
 
-    private function openShop(Player $player): void {
+    private function openShop(Player $player, ?string $category = null): void {
         if ($this->db === null || $this->shop === []) {
             $player->sendMessage(TF::RED . "La tienda no está disponible.");
             return;
         }
         $id = PlayerId::of($player);
-        $ids = array_keys($this->shop);
-        $labels = [];
-        foreach ($ids as $itemId) {
-            $it = $this->shop[$itemId];
-            $name = $this->engine?->cleanText((string) $it["name"]) ?? $itemId;
-            $labels[] = $this->db->owns($id, $itemId) ? $name . " (ya lo tenés)" : $name . " - " . $it["cost"] . " monedas";
+        $coins = $this->db->coins($id);
+        if ($category === null && $this->shopCategories !== []) {
+            $labels = array_map(static fn(array $c): string => $c["name"], $this->shopCategories);
+            $cats = array_map(static fn(array $c): string => $c["id"], $this->shopCategories);
+            $content = "Tenés " . $coins . " monedas. Las ganás haciendo misiones, visitando lugares y venciendo al Rey de las Catacumbas.";
+            $player->sendForm(new SimpleForm("Tienda", $content, $labels, function (Player $p, int $i) use ($cats): void {
+                $this->openShop($p, $cats[$i]);
+            }));
+            return;
         }
-        $content = "Tenés " . $this->db->coins($id) . " monedas. En la tienda hay solo cosas lindas para lucir: no dan ventajas.";
-        $player->sendForm(new SimpleForm("Tienda", $content, $labels, function (Player $p, int $i) use ($ids): void {
-            $this->buyItem($p, $ids[$i]);
+        $ids = [];
+        $labels = [];
+        $actions = [];
+        foreach ($this->shop as $itemId => $it) {
+            if ($category !== null && ($it["category"] ?? "lucir") !== $category) {
+                continue;
+            }
+            $name = $this->engine?->cleanText((string) $it["name"]) ?? $itemId;
+            $owned = $this->db->owns($id, $itemId);
+            if (($it["type"] ?? "") === "pet" && $owned) {
+                $label = $name . ($this->pets?->active($player) === $itemId ? " (paseando)" : " (sacar a pasear)");
+            } else {
+                $label = $owned ? $name . " (ya lo tenés)" : $name . " - " . $it["cost"] . " monedas";
+            }
+            $desc = (string) ($it["description"] ?? "");
+            $labels[] = $desc === "" ? $label : $label . "\n" . TF::DARK_GRAY . $desc;
+            $ids[] = $itemId;
+            $actions[] = "item";
+        }
+        if ($category === "mascotas" && $this->pets?->active($player) !== null) {
+            $labels[] = "Guardar mi mascota";
+            $ids[] = "";
+            $actions[] = "guardar";
+        }
+        if ($this->shopCategories !== []) {
+            $labels[] = "Volver";
+            $ids[] = "";
+            $actions[] = "volver";
+        }
+        $title = "Tienda";
+        foreach ($this->shopCategories as $c) {
+            if ($c["id"] === $category) {
+                $title = "Tienda · " . $c["name"];
+            }
+        }
+        $player->sendForm(new SimpleForm($title, "Tenés " . $coins . " monedas.", $labels, function (Player $p, int $i) use ($ids, $actions, $category): void {
+            match ($actions[$i]) {
+                "item" => $this->buyItem($p, $ids[$i]),
+                "guardar" => $this->storePet($p),
+                "volver" => $this->openShop($p),
+            };
         }));
+    }
+
+    private function cmdShopProbe(CommandSender $sender, string $what): bool {
+        if ($what === "mascotas") {
+            $world = $this->getServer()->getWorldManager()->getWorldByName(Castle::WORLD);
+            if ($world === null) {
+                $sender->sendMessage("tienda sin castillo");
+                return true;
+            }
+            $spawn = $world->getSpawnLocation();
+            $world->loadChunk($spawn->getFloorX() >> 4, $spawn->getFloorZ() >> 4);
+            $i = 0;
+            foreach (\ArgentinaCraft\Core\Entity\Pet::SPECIES as $species => $_) {
+                $pet = \ArgentinaCraft\Core\Entity\Pet::make($species, new Location($spawn->x + $i * 2, $spawn->y + 1, $spawn->z, $world, 0, 0), null, $species);
+                $pet->spawnToAll();
+                $this->probePets[] = $pet;
+                $i++;
+            }
+            $sender->sendMessage("tienda mascotas=" . $i);
+            return true;
+        }
+        if ($what === "vivas") {
+            $alive = count(array_filter($this->probePets, static fn(Entity $e): bool => !$e->isClosed()));
+            foreach ($this->probePets as $pet) {
+                $pet->close();
+            }
+            $this->probePets = [];
+            $sender->sendMessage("tienda vivas=" . $alive);
+            return true;
+        }
+        $ok = 0;
+        $bad = [];
+        foreach ($this->shop as $itemId => $it) {
+            if (($it["type"] ?? "") === "pet") {
+                isset(\ArgentinaCraft\Core\Entity\Pet::SPECIES[(string) ($it["pet"] ?? "")]) ? $ok++ : $bad[] = $itemId;
+                continue;
+            }
+            if (($it["type"] ?? "") === "title") {
+                $ok++;
+                continue;
+            }
+            foreach ((array) ($it["items"] ?? [$it["item"] ?? ""]) as $string) {
+                if (StringToItemParser::getInstance()->parse((string) $string) === null) {
+                    $bad[] = $itemId;
+                    continue 2;
+                }
+            }
+            foreach ((array) ($it["enchant"] ?? []) as $ench => $level) {
+                if (StringToEnchantmentParser::getInstance()->parse((string) $ench) === null) {
+                    $bad[] = $itemId;
+                    continue 2;
+                }
+            }
+            $ok++;
+        }
+        $sender->sendMessage("tienda articulos=" . $ok . " malos=" . implode(",", $bad));
+        return true;
+    }
+
+    private function storePet(Player $player): void {
+        $this->pets?->choose($player, null);
+        $player->sendMessage(TF::YELLOW . "Guardaste tu mascota. Cuando quieras, sacala a pasear desde la tienda.");
     }
 
     private function buyItem(Player $player, string $itemId): void {
@@ -2534,30 +2662,80 @@ class Main extends PluginBase implements Listener {
         $name = $this->engine?->cleanText((string) $it["name"]) ?? $itemId;
         $res = $this->db->buy($id, $itemId, (int) $it["cost"]);
         if ($res === "ok") {
-            $player->sendMessage(TF::GREEN . "¡Compraste " . $name . "!");
+            $player->sendMessage(TF::GREEN . "¡Compraste " . $name . "! Te quedan " . $this->db->coins($id) . " monedas.");
             $this->deliver($player, $it);
+            $this->celebrateDiscovery($player);
         } elseif ($res === "ya_lo_tiene") {
+            if (($it["type"] ?? "") === "pet") {
+                $this->deliver($player, $it);
+                return;
+            }
             $this->deliver($player, $it, true);
             $player->sendMessage(TF::YELLOW . "Ya tenías " . $name . ". Si lo perdiste, te lo volvimos a dar.");
         } elseif ($res === "pobre") {
-            $player->sendMessage(TF::YELLOW . "Te faltan monedas para " . $name . " (cuesta " . $it["cost"] . "). ¡Seguí explorando!");
+            $player->sendMessage(TF::YELLOW . "Te faltan " . ((int) $it["cost"] - $this->db->coins($id)) . " monedas para " . $name
+                . " (cuesta " . $it["cost"] . "). Ganás monedas con misiones, lugares nuevos y venciendo al Rey de las Catacumbas.");
         }
     }
 
-    /** Entrega el artículo comprado. Los títulos se muestran sobre el nombre. */
+    /** Entrega el artículo comprado. Los títulos se muestran sobre el nombre; la armadura se pone sola. */
     private function deliver(Player $player, array $it, bool $onlyIfMissing = false): void {
-        if (($it["type"] ?? "") === "title") {
+        $type = (string) ($it["type"] ?? "");
+        if ($type === "title") {
             $player->setNameTag($this->engine?->cleanText((string) ($it["title_text"] ?? "")) . "\n" . $player->getName());
             return;
         }
-        $item = StringToItemParser::getInstance()->parse((string) ($it["item"] ?? ""));
-        if ($item === null) {
+        if ($type === "pet") {
+            $this->pets?->choose($player, (string) $it["id"]);
+            $player->sendMessage(TF::AQUA . (string) ($it["pet_name"] ?? "Tu mascota") . " sale a pasear con vos. Tocala para hacerle mimos.");
             return;
         }
-        if ($onlyIfMissing && $player->getInventory()->contains($item)) {
-            return;
+        $name = (string) $it["name"];
+        $items = [];
+        foreach ((array) ($it["items"] ?? [$it["item"] ?? ""]) as $string) {
+            $item = StringToItemParser::getInstance()->parse((string) $string);
+            if ($item === null) {
+                continue;
+            }
+            if ($type === "gear") {
+                $item->setCustomName($name);
+                $item->setLore([TF::GRAY . "Comprado en la tienda de ArgentinaCraft"]);
+                foreach ((array) ($it["enchant"] ?? []) as $ench => $level) {
+                    $e = StringToEnchantmentParser::getInstance()->parse((string) $ench);
+                    if ($e !== null) {
+                        $item->addEnchantment(new EnchantmentInstance($e, max(1, (int) $level)));
+                    }
+                }
+            }
+            $items[] = $item;
         }
-        $player->getInventory()->addItem($item);
+        foreach ($items as $item) {
+            if ($onlyIfMissing && $this->hasShopItem($player, $item)) {
+                continue;
+            }
+            if ($item instanceof Armor) {
+                $slot = $item->getArmorSlot();
+                $old = $player->getArmorInventory()->getItem($slot);
+                $player->getArmorInventory()->setItem($slot, $item);
+                if (!$old->isNull()) {
+                    $player->getInventory()->addItem($old);
+                }
+                continue;
+            }
+            $player->getInventory()->addItem($item);
+        }
+        if ($type === "gear" && !$onlyIfMissing) {
+            $player->sendMessage(TF::GRAY . "Sirve para pelear en las Catacumbas del castillo.");
+        }
+    }
+
+    private function hasShopItem(Player $player, Item $item): bool {
+        foreach ([...$player->getInventory()->getContents(), ...$player->getArmorInventory()->getContents()] as $have) {
+            if ($have->getTypeId() === $item->getTypeId() && $have->getCustomName() === $item->getCustomName()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // =========================================================

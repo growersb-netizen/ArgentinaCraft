@@ -2,6 +2,16 @@
 
 ## Sin publicar (pre-V1.0)
 
+### Tienda: armas, armaduras y mascotas (2026-12-12)
+- La tienda ahora tiene secciones (Armas, Armaduras, Mascotas, Para lucir) y 13 artículos nuevos en
+  `content/economy/economy.json`: espada de diamante, arco del cazador, hacha de guerra, espada de netherita, armaduras de
+  malla, diamante y netherita (se ponen solas), y 6 mascotas (perro, gato, zorro, loro, panda y hada).
+- Las monedas no se compran con plata, solo se ganan jugando; por eso la tienda puede vender cosas que ayudan a pelear.
+- Mascotas (`Entity/Pet.php`, `Pets.php`): siguen al dueño a todos lados y entre mundos, no se lastiman, hacen corazones
+  al tocarlas; se sacan a pasear o se guardan desde la tienda.
+- El armero de las Catacumbas ofrece la tienda si tenés 100 monedas o más; la espada de netherita quema a los monstruos.
+- Prueba nueva `tests/smoke_tienda.sh` (comando de prueba `/actienda`).
+
 ### Las Catacumbas: mazmorra para pelear debajo del castillo (2026-12-12)
 - Se arma sola una vez (`catacumbas:v1`, ~37 mil bloques) cuando el castillo ya está. Se baja por una escalera nueva al
   fondo de las mazmorras (pasa por debajo del túnel de la mina). 7 salas en fila: Armería, Cripta de los Zombis, Pasillo
