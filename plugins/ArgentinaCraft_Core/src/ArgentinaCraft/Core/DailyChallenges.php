@@ -20,7 +20,7 @@ final class DailyChallenges {
     /** id => [texto, meta, monedas, evento, cuenta distintos] */
     public const POOL = [
         "monstruos" => ["Vencé a 10 monstruos en las Catacumbas", 10, 30, "monstruo", false],
-        "rey" => ["Vencé al Rey de las Catacumbas", 1, 50, "rey", false],
+        "rey" => ["Vencé al jefe final de una mazmorra", 1, 50, "jefe", false],
         "provincias" => ["Visitá 3 provincias distintas", 3, 30, "provincia", true],
         "personajes" => ["Hablá con 5 personajes distintos", 5, 25, "personaje", true],
         "penales" => ["Hacé 3 goles en los penales de La Bombonera", 3, 30, "gol", false],

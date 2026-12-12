@@ -16,17 +16,53 @@ use pocketmine\math\Facing;
  * Se baja por una escalera que sale de las mazmorras del castillo. Siete salas en fila hacia el norte:
  * armería (segura) → cripta (zombis) → pasillo de las flechas (trampas y esqueletos) → nido de arañas →
  * antesala (segura) → sala del rey (jefe final) → tesoro. Cada reja se abre cuando ganás la sala de antes;
- * la parte que se mueve (monstruos, rejas, trampas) la maneja CatacumbasGame.
+ * la parte que se mueve (monstruos, rejas, trampas) la maneja DungeonGame.
  *
  * Coordenadas: x crece al este, z al sur. $g es la altura del pasto del castillo; el piso de las catacumbas
  * está DROP bloques debajo del piso de las minas.
  */
-final class Catacumbas {
+final class Catacumbas extends DungeonPlan {
 
     public const WORLD = Castle::WORLD;
     public const META = "catacumbas:v1";
     public const BOUNDS = [-40, -192, 4, -36];
     public const DROP = 14;
+
+    public const KEY = "catacumbas";
+    public const NAME = "las Catacumbas";
+    public const ENTRY_ROOM = "armeria";
+    public const FIRST_FIGHT = "cripta";
+    public const BOSS_ROOM = "rey";
+    public const BOSS = "el Rey de las Catacumbas";
+    public const BOSS_SHORT = "al Rey";
+    public const BOSS_RISE = "¡El Rey de las Catacumbas se levantó de su trono!";
+    public const GUARDS_CALL = "¡El Rey llama a sus guardias!";
+    public const WIN_TITLE = "¡VENCISTE AL REY!";
+    public const AFTER_WIN = "Pasá al tesoro: la reja detrás del trono está abierta.";
+    public const BRIEFING = "Adelante hay 4 salas: zombis, flechas, arañas y el Rey. Cada reja se abre cuando vencés a todos.";
+    public const TRAP_ROOM = "pasillo";
+
+    public static function subtitle(string $room, bool $cleared): string {
+        return match ($room) {
+            "armeria" => "Hablá con el armero para equiparte",
+            "cripta" => $cleared ? "Ya la ganaste" : "¡Vencé a todos para abrir la reja!",
+            "pasillo" => $cleared ? "Ya la ganaste" : "¡Cuidado con las flechas de las calaveras!",
+            "aranas" => $cleared ? "Ya la ganaste" : "¡Vencé a las arañas para seguir!",
+            "antesala" => "Descansá: acá te curás",
+            "rey" => $cleared ? "El Rey ya cayó" : "El jefe final. ¡Mucha suerte!",
+            "tesoro" => "¡Lo lograste!",
+            default => "",
+        };
+    }
+
+    public static function prizes(): array {
+        $sword = \pocketmine\item\VanillaItems::DIAMOND_SWORD()->setCustomName("§6Espada del Rey")
+            ->setLore(["§7Se la ganaste al Rey de las Catacumbas"]);
+        $sword->addEnchantment(new \pocketmine\item\enchantment\EnchantmentInstance(\pocketmine\item\enchantment\VanillaEnchantments::SHARPNESS(), 3));
+        $crown = \pocketmine\item\VanillaItems::GOLDEN_HELMET()->setCustomName("§6Corona del Rey");
+        $crown->addEnchantment(new \pocketmine\item\enchantment\EnchantmentInstance(\pocketmine\item\enchantment\VanillaEnchantments::PROTECTION(), 2));
+        return [["la Espada del Rey", $sword, false], ["la Corona del Rey", $crown, true]];
+    }
 
     /** Salas: id => [nombre, x1, z1, x2, z2, alto interior]. */
     public const ROOMS = [

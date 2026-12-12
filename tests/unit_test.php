@@ -118,7 +118,7 @@ $todos = array_values(array_filter($n, static fn($x) => $x[0] === "todos"));
 check("desafíos: los 3 pagan premio extra", $todos !== [] && $todos[0][2] === 50 && $ddb->coins($u) === $antes + 30 + 50);
 // racha: al día siguiente el premio extra crece
 $ddb->setMeta("desafio:20261221:" . $u, "rey,circuito,juegos");
-$dc->advance($u, "rey", 1, "", false, "20261221");
+$dc->advance($u, "jefe", 1, "", false, "20261221");
 $dc->advance($u, "circuito", 1, "", false, "20261221");
 $dc->advance($u, "juego", 1, "", false, "20261221");
 $n = $dc->advance($u, "juego", 1, "", false, "20261221");
@@ -126,7 +126,7 @@ $todos = array_values(array_filter($n, static fn($x) => $x[0] === "todos"));
 check("desafíos: racha de 2 días suma 10 más", $todos !== [] && $todos[0][2] === 60 && $todos[0][3] === 2);
 // si se salta un día, la racha vuelve a 1
 $ddb->setMeta("desafio:20261223:" . $u, "rey,circuito,juegos");
-$dc->advance($u, "rey", 1, "", false, "20261223");
+$dc->advance($u, "jefe", 1, "", false, "20261223");
 $dc->advance($u, "circuito", 1, "", false, "20261223");
 $n = $dc->advance($u, "juego", 2, "", false, "20261223");
 $todos = array_values(array_filter($n, static fn($x) => $x[0] === "todos"));

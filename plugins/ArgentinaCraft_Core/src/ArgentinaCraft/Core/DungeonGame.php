@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace ArgentinaCraft\Core;
 
-use ArgentinaCraft\Core\Build\Catacumbas;
+use ArgentinaCraft\Core\Build\DungeonPlan;
 use ArgentinaCraft\Core\Build\Wayfinding;
-use ArgentinaCraft\Core\Entity\CatKing;
+use ArgentinaCraft\Core\Entity\Boss;
 use ArgentinaCraft\Core\Entity\Monster;
 use ArgentinaCraft\Core\Storage\Database;
 use ArgentinaCraft\Core\Storage\PlayerId;
@@ -35,18 +35,16 @@ use pocketmine\world\sound\XpLevelUpSound;
 use pocketmine\world\World;
 
 /**
- * Lo que se mueve en las Catacumbas: aparecen los monstruos cuando entrás a una sala, la reja se abre cuando
+ * El motor de las mazmorras de pelea (lo que se mueve en las Catacumbas y en las de cada provincia): aparecen los monstruos cuando entrás a una sala, la reja se abre cuando
  * los vencés, las calaveras del pasillo tiran flechas y el Rey llama a sus guardias. Si te ganan no te morís:
  * volvés a la última sala que ganaste. Cuando no queda nadie abajo por un minuto, todo vuelve a empezar.
  * Se llama cada 10 ticks (medio segundo).
  */
-final class CatacumbasGame {
+final class DungeonGame {
 
     private const EMPTY_RESET = 60.0;
     private const ROOM_GIVE_UP = 25.0;
     private const GUARD_NAME = "§fEspada del guardia";
-    private const KING_SWORD = "§6Espada del Rey";
-    private const KING_CROWN = "§6Corona del Rey";
 
     /** @var array<string, list<Monster>> */
     private array $monsters = [];
@@ -69,23 +67,30 @@ final class CatacumbasGame {
 
     /**
      * @param \Closure(Player): void $celebrate
-     * @param \Closure(Player): void $toCastle
+     * @param \Closure(Player): void $toExit lleva al jugador afuera (cartel «Volver»)
      * @param \Closure(Player): void $openShop
+     * @param class-string<DungeonPlan> $plan
      */
     public function __construct(
         private PluginBase $plugin,
         private Database $db,
         private \Closure $celebrate,
-        private \Closure $toCastle,
+        private \Closure $toExit,
         private \Closure $openShop,
+        private string $plan,
     ) {
     }
 
+    /** @return class-string<DungeonPlan> */
+    public function plan(): string {
+        return $this->plan;
+    }
+
     private function world(): ?World {
-        if ($this->db->getMeta(Catacumbas::META) !== "ready") {
+        if ($this->db->getMeta($this->plan::META) !== "ready") {
             return null;
         }
-        return $this->plugin->getServer()->getWorldManager()->getWorldByName(Catacumbas::WORLD);
+        return $this->plugin->getServer()->getWorldManager()->getWorldByName($this->plan::WORLD);
     }
 
     private static function ground(World $world): int {
@@ -104,7 +109,7 @@ final class CatacumbasGame {
         foreach ($world->getPlayers() as $player) {
             $p = $player->getPosition();
             if ($player->isAlive() && $player->getGamemode() !== GameMode::SPECTATOR()
-                && Catacumbas::inZone($g, $p->x, $p->y, $p->z)) {
+                && $this->plan::inZone($g, $p->x, $p->y, $p->z)) {
                 $inside[] = $player;
             }
         }
@@ -124,7 +129,7 @@ final class CatacumbasGame {
         $occupied = [];
         foreach ($inside as $player) {
             $p = $player->getPosition();
-            $room = Catacumbas::roomAt($g, $p->x, $p->y, $p->z);
+            $room = $this->plan::roomAt($g, $p->x, $p->y, $p->z);
             if ($room === null) {
                 continue;
             }
@@ -134,7 +139,7 @@ final class CatacumbasGame {
                 $this->lastRoom[$id] = $room;
                 $this->enterRoom($player, $room);
             }
-            if (in_array($room, Catacumbas::SAFE, true)) {
+            if (in_array($room, $this->plan::SAFE, true)) {
                 $this->checkpoint[$id] = $room;
                 if ($player->getHealth() < $player->getMaxHealth()) {
                     $player->setHealth(min($player->getMaxHealth(), $player->getHealth() + 1));
@@ -142,7 +147,7 @@ final class CatacumbasGame {
             }
         }
 
-        foreach (Catacumbas::WAVES as $room => $wave) {
+        foreach ($this->plan::WAVES as $room => $wave) {
             $state = $this->state[$room] ?? "idle";
             $here = $occupied[$room] ?? [];
             if ($state === "idle") {
@@ -154,7 +159,7 @@ final class CatacumbasGame {
             if ($state !== "fight") {
                 continue;
             }
-            if ($room === "rey") {
+            if ($room === $this->plan::BOSS_ROOM) {
                 $this->kingTick($world, $g, $here);
             }
             $alive = array_values(array_filter($this->monsters[$room] ?? [],
@@ -179,48 +184,39 @@ final class CatacumbasGame {
                 unset($this->roomEmptySince[$room]);
             }
         }
-        $this->traps($world, $g, $occupied["pasillo"] ?? []);
+        $this->traps($world, $g, $occupied[$this->plan::TRAP_ROOM] ?? []);
     }
 
     private function enterRoom(Player $player, string $room): void {
         $id = PlayerId::of($player);
         $cleared = ($this->state[$room] ?? "idle") === "clear";
-        $sub = match ($room) {
-            "armeria" => "Hablá con el armero para equiparte",
-            "cripta" => $cleared ? "Ya la ganaste" : "¡Vencé a todos para abrir la reja!",
-            "pasillo" => $cleared ? "Ya la ganaste" : "¡Cuidado con las flechas de las calaveras!",
-            "aranas" => $cleared ? "Ya la ganaste" : "¡Vencé a las arañas para seguir!",
-            "antesala" => "Descansá: acá te curás",
-            "rey" => $cleared ? "El Rey ya cayó" : "El jefe final. ¡Mucha suerte!",
-            "tesoro" => "¡Lo lograste!",
-            default => "",
-        };
-        $player->sendTitle(TF::GOLD . Catacumbas::ROOMS[$room][0], TF::WHITE . $sub, 5, 50, 10);
-        if ($room === "cripta" && !isset($this->runStart[$id])) {
+        $sub = $this->plan::subtitle($room, $cleared);
+        $player->sendTitle(TF::GOLD . $this->plan::ROOMS[$room][0], TF::WHITE . $sub, 5, 50, 10);
+        if ($room === $this->plan::FIRST_FIGHT && !isset($this->runStart[$id])) {
             $this->runStart[$id] = microtime(true);
         }
     }
 
     /** @param list<Player> $players */
     private function startFight(World $world, int $g, string $room, array $players): void {
-        $f = Catacumbas::floor($g);
+        $f = $this->plan::floor($g);
         $this->monsters[$room] = [];
-        foreach (Catacumbas::WAVES[$room] as [$kind, $x, $z]) {
+        foreach ($this->plan::WAVES[$room] as [$kind, $x, $z]) {
             $this->spawn($world, $f, $room, $kind, $x, $z);
         }
         $this->state[$room] = "fight";
-        $this->guardsCalled = $room === "rey" ? 0 : $this->guardsCalled;
-        $world->addSound(new Vector3(-18, $f + 2, Catacumbas::CHECKPOINTS[$room][1]), new BlazeShootSound());
-        if ($room === "rey") {
+        $this->guardsCalled = $room === $this->plan::BOSS_ROOM ? 0 : $this->guardsCalled;
+        $world->addSound(new Vector3($this->plan::CHECKPOINTS[$room][0], $f + 2, $this->plan::CHECKPOINTS[$room][1]), new BlazeShootSound());
+        if ($room === $this->plan::BOSS_ROOM) {
             foreach ($players as $player) {
-                $player->sendMessage(TF::RED . "¡El Rey de las Catacumbas se levantó de su trono!");
+                $player->sendMessage(TF::RED . $this->plan::BOSS_RISE);
             }
         }
     }
 
     private function spawn(World $world, int $f, string $room, string $kind, int $x, int $z): void {
         $world->loadChunk($x >> 4, $z >> 4);
-        $monster = Monster::create($kind, new Location($x + 0.5, $f + 1, $z + 0.5, $world, 0, 0), $room, Catacumbas::ARENAS[$room]);
+        $monster = Monster::create($kind, new Location($x + 0.5, $f + 1, $z + 0.5, $world, 0, 0), $room, $this->plan::ARENAS[$room]);
         $monster->spawnToAll();
         $this->monsters[$room][] = $monster;
     }
@@ -228,31 +224,31 @@ final class CatacumbasGame {
     /** @param list<Player> $here */
     private function kingTick(World $world, int $g, array $here): void {
         $king = null;
-        foreach ($this->monsters["rey"] ?? [] as $m) {
-            if ($m instanceof CatKing) {
+        foreach ($this->monsters[$this->plan::BOSS_ROOM] ?? [] as $m) {
+            if ($m instanceof Boss) {
                 $king = $m;
             }
         }
         if ($king === null || !$king->isAlive() || $king->isClosed()) {
             // cayó el rey: sus guardias se van con él
-            foreach ($this->monsters["rey"] ?? [] as $m) {
+            foreach ($this->monsters[$this->plan::BOSS_ROOM] ?? [] as $m) {
                 if ($m->isAlive() && !$m->isClosed()) {
                     $m->kill();
                 }
             }
             return;
         }
-        $share = $king->getHealth() / CatKing::MAX;
+        $share = $king->getHealth() / $king::MAX;
         $want = $share <= 1 / 3 ? 2 : ($share <= 2 / 3 ? 1 : 0);
         if ($want > $this->guardsCalled) {
-            $f = Catacumbas::floor($g);
+            $f = $this->plan::floor($g);
             for (; $this->guardsCalled < $want; $this->guardsCalled++) {
-                foreach (Catacumbas::ROYAL_GUARD as [$kind, $x, $z]) {
-                    $this->spawn($world, $f, "rey", $kind, $x, $z);
+                foreach ($this->plan::ROYAL_GUARD as [$kind, $x, $z]) {
+                    $this->spawn($world, $f, $this->plan::BOSS_ROOM, $kind, $x, $z);
                 }
             }
             foreach ($here as $player) {
-                $player->sendTitle(" ", TF::RED . "¡El Rey llama a sus guardias!", 2, 40, 10);
+                $player->sendTitle(" ", TF::RED . $this->plan::GUARDS_CALL, 2, 40, 10);
             }
         }
     }
@@ -264,16 +260,16 @@ final class CatacumbasGame {
     private function clearRoom(World $world, int $g, string $room, array $here, array $inside): void {
         $this->state[$room] = "clear";
         unset($this->roomEmptySince[$room]);
-        foreach (Catacumbas::gateCells($g, $room) as [$x, $y, $z]) {
+        foreach ($this->plan::gateCells($g, $room) as [$x, $y, $z]) {
             $world->setBlockAt($x, $y, $z, VanillaBlocks::AIR());
         }
-        $f = Catacumbas::floor($g);
-        $world->addSound(new Vector3(-18, $f + 2, Catacumbas::CHECKPOINTS[$room][1]), new DoorSound());
+        $f = $this->plan::floor($g);
+        $world->addSound(new Vector3($this->plan::CHECKPOINTS[$room][0], $f + 2, $this->plan::CHECKPOINTS[$room][1]), new DoorSound());
         foreach ($here as $player) {
             $player->setHealth($player->getMaxHealth());
             $this->checkpoint[PlayerId::of($player)] = $room;
         }
-        if ($room === "rey") {
+        if ($room === $this->plan::BOSS_ROOM) {
             $this->victory($world, $here === [] ? $inside : $here);
             return;
         }
@@ -289,22 +285,24 @@ final class CatacumbasGame {
             $id = PlayerId::of($player);
             $time = isset($this->runStart[$id]) ? (int) round(microtime(true) - $this->runStart[$id]) : null;
             unset($this->runStart[$id]);
-            $best = $this->db->getMeta("catacumbas:mejor:" . $id);
+            $best = $this->db->getMeta($this->plan::KEY . ":mejor:" . $id);
             $record = $time !== null && ($best === null || $time < (int) $best);
             if ($record) {
-                $this->db->setMeta("catacumbas:mejor:" . $id, (string) $time);
+                $this->db->setMeta($this->plan::KEY . ":mejor:" . $id, (string) $time);
             }
-            $wins = (int) ($this->db->getMeta("catacumbas:victorias:" . $id) ?? "0") + 1;
-            $this->db->setMeta("catacumbas:victorias:" . $id, (string) $wins);
+            $wins = (int) ($this->db->getMeta($this->plan::KEY . ":victorias:" . $id) ?? "0") + 1;
+            $this->db->setMeta($this->plan::KEY . ":victorias:" . $id, (string) $wins);
             $coins = 0;
-            if ($this->db->award($id, 100, "Rey de las Catacumbas", "catacumbas:rey")) {
-                $coins = 100;
-            } elseif ($this->db->award($id, 20, "Rey de las Catacumbas", "catacumbas:rey:" . date("Ymd"))) {
-                $coins = 20;
+            $reason = ucfirst($this->plan::BOSS);
+            $ref = $this->plan::KEY . ":" . $this->plan::BOSS_ROOM;
+            if ($this->db->award($id, $this->plan::FIRST_PRIZE, $reason, $ref)) {
+                $coins = $this->plan::FIRST_PRIZE;
+            } elseif ($this->db->award($id, $this->plan::DAILY_PRIZE, $reason, $ref . ":" . date("Ymd"))) {
+                $coins = $this->plan::DAILY_PRIZE;
             }
             $gifts = $this->giveKingGifts($player);
-            $player->sendTitle(TF::GOLD . "¡VENCISTE AL REY!", $time !== null ? TF::WHITE . "Tiempo: " . self::clock($time) : "", 5, 80, 20);
-            $player->sendMessage(TF::GOLD . "¡Venciste al Rey de las Catacumbas!" . ($time !== null ? " Tardaste " . self::clock($time) . "." : ""));
+            $player->sendTitle(TF::GOLD . $this->plan::WIN_TITLE, $time !== null ? TF::WHITE . "Tiempo: " . self::clock($time) : "", 5, 80, 20);
+            $player->sendMessage(TF::GOLD . "¡Venciste a " . $this->plan::BOSS . "!" . ($time !== null ? " Tardaste " . self::clock($time) . "." : ""));
             if ($record) {
                 $player->sendMessage(TF::YELLOW . "¡Es tu mejor tiempo! Probá superarlo la próxima.");
             } elseif ($best !== null) {
@@ -316,7 +314,7 @@ final class CatacumbasGame {
             if ($coins > 0) {
                 $player->sendMessage(TF::GOLD . "+" . $coins . " monedas.");
             }
-            $player->sendMessage(TF::GREEN . "Pasá al tesoro: la reja detrás del trono está abierta.");
+            $player->sendMessage(TF::GREEN . $this->plan::AFTER_WIN);
             $player->sendMessage(TF::AQUA . "Con tus monedas comprá armas, armaduras o una mascota: hablale al armero o abrí la Tienda en el menú.");
             $world->addSound($player->getPosition(), new TotemUseSound(), [$player]);
             ($this->celebrate)($player);
@@ -326,25 +324,28 @@ final class CatacumbasGame {
     /** @return list<string> */
     private function giveKingGifts(Player $player): array {
         $gifts = [];
-        if (!$this->hasNamed($player, self::KING_SWORD)) {
-            $sword = VanillaItems::DIAMOND_SWORD()->setCustomName(self::KING_SWORD)
-                ->setLore([TF::GRAY . "Se la ganaste al Rey de las Catacumbas"]);
-            $sword->addEnchantment(new EnchantmentInstance(VanillaEnchantments::SHARPNESS(), 3));
-            $player->getInventory()->addItem($sword);
-            $gifts[] = "la Espada del Rey";
-        }
-        if (!$this->hasNamed($player, self::KING_CROWN)) {
-            $crown = VanillaItems::GOLDEN_HELMET()->setCustomName(self::KING_CROWN);
-            $crown->addEnchantment(new EnchantmentInstance(VanillaEnchantments::PROTECTION(), 2));
-            if ($player->getArmorInventory()->getHelmet()->isNull()
-                || $player->getArmorInventory()->getHelmet()->getTypeId() === VanillaItems::IRON_HELMET()->getTypeId()) {
-                $player->getArmorInventory()->setHelmet($crown);
-            } else {
-                $player->getInventory()->addItem($crown);
+        foreach ($this->plan::prizes() as [$label, $item, $helmet]) {
+            if ($this->hasNamed($player, $item->getCustomName())) {
+                continue;
             }
-            $gifts[] = "la Corona del Rey";
+            $current = $player->getArmorInventory()->getHelmet();
+            if ($helmet && ($current->isNull() || $current->getTypeId() === VanillaItems::IRON_HELMET()->getTypeId())) {
+                $player->getArmorInventory()->setHelmet($item);
+            } else {
+                $player->getInventory()->addItem($item);
+            }
+            $gifts[] = $label;
         }
         return $gifts;
+    }
+
+    private function hasPrizeSword(Player $player): bool {
+        foreach ($this->plan::prizes() as [, $item]) {
+            if ($item instanceof \pocketmine\item\Sword && $this->hasNamed($player, $item->getCustomName())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private function hasNamed(Player $player, string $name): bool {
@@ -358,11 +359,11 @@ final class CatacumbasGame {
 
     /** @param list<Player> $players */
     private function traps(World $world, int $g, array $players): void {
-        if ($players === [] || ($this->state["pasillo"] ?? "idle") === "clear") {
+        if ($players === [] || ($this->state[$this->plan::TRAP_ROOM] ?? "idle") === "clear") {
             return;
         }
-        $f = Catacumbas::floor($g);
-        foreach (Catacumbas::TRAPS as $i => [$tx, $tz, $dir]) {
+        $f = $this->plan::floor($g);
+        foreach ($this->plan::TRAPS as $i => [$tx, $tz, $dir]) {
             if (($this->trapReady[$i] ?? 0) > $this->ticks) {
                 continue;
             }
@@ -406,7 +407,7 @@ final class CatacumbasGame {
         $monsterHit = $e instanceof EntityDamageByChildEntityEvent ? $from instanceof Monster
             : ($from instanceof Monster || ($from instanceof Arrow && $from->getOwningEntity() === null));
         $p = $victim->getPosition();
-        if (!$monsterHit || !Catacumbas::inZone(self::ground($world), $p->x, $p->y, $p->z)) {
+        if (!$monsterHit || !$this->plan::inZone(self::ground($world), $p->x, $p->y, $p->z)) {
             return false;
         }
         if ($e->getFinalDamage() >= $victim->getHealth()) {
@@ -417,21 +418,21 @@ final class CatacumbasGame {
     }
 
     private function defeat(Player $player, World $world): void {
-        $room = $this->checkpoint[PlayerId::of($player)] ?? "armeria";
-        [$x, $z, $yaw] = Catacumbas::CHECKPOINTS[$room];
-        $f = Catacumbas::floor(self::ground($world));
+        $room = $this->checkpoint[PlayerId::of($player)] ?? $this->plan::ENTRY_ROOM;
+        [$x, $z, $yaw] = $this->plan::CHECKPOINTS[$room];
+        $f = $this->plan::floor(self::ground($world));
         $player->setHealth($player->getMaxHealth());
         $player->extinguish();
         $player->teleport(new Location($x + 0.5, $f + 1, $z + 0.5, $world, $yaw, 0));
         $this->lastRoom[PlayerId::of($player)] = $room;
-        $player->sendTitle(TF::RED . "¡Te ganaron!", TF::WHITE . "Volvés a " . Catacumbas::ROOMS[$room][0] . ". ¡Probá de nuevo!", 5, 50, 10);
+        $player->sendTitle(TF::RED . "¡Te ganaron!", TF::WHITE . "Volvés a " . $this->plan::ROOMS[$room][0] . ". ¡Probá de nuevo!", 5, 50, 10);
         $player->sendMessage(TF::YELLOW . "Consejo: comé una manzana dorada cuando te quede poca vida, y usá el arco desde lejos.");
     }
 
     public function armero(Player $player): void {
         $given = [];
         $inv = $player->getInventory();
-        if (!$this->hasNamed($player, self::GUARD_NAME) && !$this->hasNamed($player, self::KING_SWORD)) {
+        if (!$this->hasNamed($player, self::GUARD_NAME) && !$this->hasPrizeSword($player)) {
             $inv->addItem(VanillaItems::IRON_SWORD()->setCustomName(self::GUARD_NAME));
             $given[] = "una espada";
         }
@@ -477,9 +478,9 @@ final class CatacumbasGame {
         $player->sendMessage(TF::GOLD . "Armero: " . TF::WHITE . ($given === []
             ? "¡Ya estás listo, valiente! Si te faltan flechas o manzanas, volvé a hablarme."
             : "¡Bienvenido, valiente! Te doy " . self::joinList($given) . "."));
-        $player->sendMessage(TF::GRAY . "Adelante hay 4 salas: zombis, flechas, arañas y el Rey. Cada reja se abre cuando vencés a todos.");
+        $player->sendMessage(TF::GRAY . $this->plan::BRIEFING);
         $player->sendMessage(TF::GRAY . "Si te ganan no perdés nada: volvés a la última sala que ganaste. Comé manzana dorada si te queda poca vida.");
-        $this->checkpoint[PlayerId::of($player)] ??= "armeria";
+        $this->checkpoint[PlayerId::of($player)] ??= $this->plan::ENTRY_ROOM;
         $coins = $this->db->coins(PlayerId::of($player));
         if ($coins >= 100) {
             $player->sendMessage(TF::GOLD . "Armero: " . TF::WHITE . "Tenés " . $coins . " monedas. ¿Querés algo mejor? Mirá lo que vendo.");
@@ -492,19 +493,19 @@ final class CatacumbasGame {
         if ($world === null || $position->getWorld() !== $world) {
             return false;
         }
-        foreach (Catacumbas::signs(self::ground($world)) as [$x, $y, $z, $title, $detail, $action]) {
+        foreach ($this->plan::signs(self::ground($world)) as [$x, $y, $z, $title, $detail, $action]) {
             if ($action === "" || $position->getFloorX() !== $x || $position->getFloorY() !== $y || $position->getFloorZ() !== $z
                 || $tile->getText()->getLines() !== Wayfinding::signLines($title, $detail)) {
                 continue;
             }
             if ($action === "salida") {
-                ($this->toCastle)($player);
+                ($this->toExit)($player);
             } else {
                 $id = PlayerId::of($player);
-                $best = $this->db->getMeta("catacumbas:mejor:" . $id);
-                $wins = (int) ($this->db->getMeta("catacumbas:victorias:" . $id) ?? "0");
-                $player->sendMessage(TF::GOLD . "Tus récords en las Catacumbas");
-                $player->sendMessage(TF::WHITE . "Veces que venciste al Rey: " . $wins);
+                $best = $this->db->getMeta($this->plan::KEY . ":mejor:" . $id);
+                $wins = (int) ($this->db->getMeta($this->plan::KEY . ":victorias:" . $id) ?? "0");
+                $player->sendMessage(TF::GOLD . "Tus récords en " . $this->plan::NAME);
+                $player->sendMessage(TF::WHITE . "Veces que venciste " . $this->plan::BOSS_SHORT . ": " . $wins);
                 $player->sendMessage(TF::WHITE . "Mejor tiempo: " . ($best === null ? "todavía ninguno" : self::clock((int) $best)));
             }
             return true;
@@ -518,8 +519,8 @@ final class CatacumbasGame {
         foreach (array_keys($this->monsters) as $room) {
             $this->despawn($room);
         }
-        foreach (array_keys(Catacumbas::WAVES) as $room) {
-            foreach (Catacumbas::gateCells($g, $room) as [$x, $y, $z]) {
+        foreach (array_keys($this->plan::WAVES) as $room) {
+            foreach ($this->plan::gateCells($g, $room) as [$x, $y, $z]) {
                 if ($world->isChunkLoaded($x >> 4, $z >> 4) || $world->loadChunk($x >> 4, $z >> 4) !== null) {
                     $world->setBlockAt($x, $y, $z, VanillaBlocks::IRON_BARS());
                 }
@@ -553,7 +554,7 @@ final class CatacumbasGame {
     /** Para la prueba automática: estado de cada sala y monstruos vivos. */
     public function debugState(): array {
         $out = [];
-        foreach (array_keys(Catacumbas::WAVES) as $room) {
+        foreach (array_keys($this->plan::WAVES) as $room) {
             $alive = count(array_filter($this->monsters[$room] ?? [], static fn(Monster $m): bool => $m->isAlive() && !$m->isClosed()));
             $out[$room] = ($this->state[$room] ?? "idle") . ":" . $alive;
         }
@@ -563,7 +564,7 @@ final class CatacumbasGame {
     /** Para la prueba automática: arma la pelea de una sala sin jugadores y después vence a todos. */
     public function debugFight(string $room, bool $win): string {
         $world = $this->world();
-        if ($world === null || !isset(Catacumbas::WAVES[$room])) {
+        if ($world === null || !array_key_exists($room, $this->plan::WAVES)) {
             return "sin mundo";
         }
         $g = self::ground($world);
@@ -583,9 +584,9 @@ final class CatacumbasGame {
 
     /** Para la prueba automática: le saca al Rey casi toda la vida (para ver que llama a sus guardias). */
     public function debugHurtKing(): string {
-        foreach ($this->monsters["rey"] ?? [] as $m) {
-            if ($m instanceof CatKing && $m->isAlive()) {
-                $m->setHealth(CatKing::MAX * 0.3);
+        foreach ($this->monsters[$this->plan::BOSS_ROOM] ?? [] as $m) {
+            if ($m instanceof Boss && $m->isAlive()) {
+                $m->setHealth($m::MAX * 0.3);
                 return "rey herido";
             }
         }
@@ -599,7 +600,7 @@ final class CatacumbasGame {
             return;
         }
         $g = self::ground($world);
-        if ($room === "rey") {
+        if ($room === $this->plan::BOSS_ROOM) {
             $this->kingTick($world, $g, []);
         }
         $alive = array_values(array_filter($this->monsters[$room] ?? [], static fn(Monster $m): bool => $m->isAlive() && !$m->isClosed()));

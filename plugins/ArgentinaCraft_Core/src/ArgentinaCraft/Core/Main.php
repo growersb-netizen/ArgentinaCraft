@@ -69,7 +69,7 @@ use pocketmine\entity\Entity;
 use pocketmine\block\tile\Sign;
 use ArgentinaCraft\Core\Entity\Guide;
 use ArgentinaCraft\Core\Entity\Monster;
-use ArgentinaCraft\Core\Entity\CatKing;
+use ArgentinaCraft\Core\Entity\Boss;
 use ArgentinaCraft\Core\Entity\Pet;
 use pocketmine\event\entity\EntityDeathEvent;
 use pocketmine\event\entity\EntityDamageByEntityEvent;
@@ -109,7 +109,7 @@ class Main extends PluginBase implements Listener {
     private bool $cityBuilding = false;
     private bool $city2Building = false;
     private ?StadiumGame $stadium = null;
-    private ?CatacumbasGame $catacumbas = null;
+    private ?DungeonGame $catacumbas = null;
     private bool $catacumbasBuilding = false;
     private bool $penaltyBuilding = false;
     private ?string $detailBuilding = null;
@@ -177,10 +177,10 @@ class Main extends PluginBase implements Listener {
         }
 
         $this->stadium = new StadiumGame($this, $this->db);
-        $this->catacumbas = new CatacumbasGame($this, $this->db,
+        $this->catacumbas = new DungeonGame($this, $this->db,
             fn(Player $player) => $this->celebrateDiscovery($player),
             fn(Player $player) => $this->teleportToCastle($player),
-            fn(Player $player) => $this->openShop($player, "armas"));
+            fn(Player $player) => $this->openShop($player, "armas"), Catacumbas::class);
         $this->pets = new Pets($this->db);
         $this->challenges = new DailyChallenges($this->db,
             fn(Player $player): ?string => $this->pets?->active($player),
@@ -549,8 +549,8 @@ class Main extends PluginBase implements Listener {
             return;
         }
         $this->challenges->record($killer, "monstruo");
-        if ($monster instanceof CatKing) {
-            $this->challenges->record($killer, "rey");
+        if ($monster instanceof Boss) {
+            $this->challenges->record($killer, "jefe");
         }
     }
 

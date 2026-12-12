@@ -25,7 +25,7 @@ use pocketmine\world\sound\BowShootSound;
 
 /**
  * Monstruo de las catacumbas: persigue al jugador más cercano que esté en su sala, pega de cerca o tira flechas.
- * No sale de su sala ($arena = [x1, z1, x2, z2]) y nunca se guarda en el mundo: lo crea y lo saca CatacumbasGame.
+ * No sale de su sala ($arena = [x1, z1, x2, z2]) y nunca se guarda en el mundo: lo crea y lo saca DungeonGame.
  */
 abstract class Monster extends Living implements NeverSavedWithChunkEntity {
 
@@ -273,31 +273,26 @@ final class CatCaveSpider extends Monster {
     public static function getNetworkTypeId(): string { return EntityIds::CAVE_SPIDER; }
 }
 
-/** El Rey de las Catacumbas: un esqueleto negro grande con corona. Lo maneja CatacumbasGame (refuerzos y premio). */
-final class CatKing extends Monster {
+/**
+ * Jefe final de una mazmorra: más grande, con su barra de vida arriba de la cabeza. Lo maneja DungeonGame
+ * (refuerzos cuando se va quedando sin vida, y el premio cuando cae).
+ */
+abstract class Boss extends Monster {
     public const MAX = 160;
-    protected const HP = self::MAX;
-    protected const SPEED = 0.10;
-    protected const DAMAGE = 5.0;
-    protected const ATTACK_TICKS = 26;
-    protected const KNOCKBACK = 0.75;
-    protected const SIGHT = 30.0;
-    protected const HEIGHT = 2.4;
-    protected const WIDTH = 0.7;
-    protected const NAME = "Rey de las Catacumbas";
+    protected const HP = 160;
+    protected const SCALE = 1.4;
     private int $lastShown = -1;
 
     public function __construct(Location $location, string $room, array $arena) {
         parent::__construct($location, $room, $arena);
-        $this->setScale(1.4);
+        $this->setScale(static::SCALE);
         $this->setNameTagAlwaysVisible(true);
-        $this->getArmorInventory()->setHelmet(VanillaItems::GOLDEN_HELMET());
+        $this->dressUp();
         $this->showHealth();
     }
 
-    public static function getNetworkTypeId(): string { return EntityIds::WITHER_SKELETON; }
-
-    protected function heldItem(): ?Item { return VanillaItems::STONE_SWORD(); }
+    protected function dressUp(): void {
+    }
 
     protected function think(Player $target, int $tick): void {
         $this->showHealth();
@@ -309,8 +304,8 @@ final class CatKing extends Monster {
             return;
         }
         $this->lastShown = $hp;
-        $bars = (int) round(20 * $hp / self::MAX);
-        $this->setNameTag("§l§cRey de las Catacumbas\n§r§c" . str_repeat("|", $bars) . "§7" . str_repeat("|", 20 - $bars) . " §f" . $hp);
+        $bars = (int) round(20 * $hp / static::MAX);
+        $this->setNameTag("§l§c" . static::NAME . "\n§r§c" . str_repeat("|", $bars) . "§7" . str_repeat("|", 20 - $bars) . " §f" . $hp);
     }
 
     public function setHealth(float $amount): void {
@@ -318,5 +313,27 @@ final class CatKing extends Monster {
         if (isset($this->lastShown)) {
             $this->showHealth();
         }
+    }
+}
+
+/** El Rey de las Catacumbas: un esqueleto negro grande con corona. */
+final class CatKing extends Boss {
+    public const MAX = 160;
+    protected const HP = self::MAX;
+    protected const SPEED = 0.10;
+    protected const DAMAGE = 5.0;
+    protected const ATTACK_TICKS = 26;
+    protected const KNOCKBACK = 0.75;
+    protected const SIGHT = 30.0;
+    protected const HEIGHT = 2.4;
+    protected const WIDTH = 0.7;
+    protected const NAME = "Rey de las Catacumbas";
+
+    public static function getNetworkTypeId(): string { return EntityIds::WITHER_SKELETON; }
+
+    protected function heldItem(): ?Item { return VanillaItems::STONE_SWORD(); }
+
+    protected function dressUp(): void {
+        $this->getArmorInventory()->setHelmet(VanillaItems::GOLDEN_HELMET());
     }
 }
