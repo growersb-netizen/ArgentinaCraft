@@ -2,6 +2,20 @@
 
 ## Sin publicar (pre-V1.0)
 
+### Misiones completa con la mazmorra de las Cuevas del Pombero (2026-12-12)
+- `Build/MisionesCiudad.php` (`misiones-completa:v1`, ~125 mil bloques) se arma sola una vez sobre la provincia base:
+  - `MisionesCataratas`: herradura de saltos con la Garganta del Diablo, paseo inferior, paseo superior con escalera,
+    balcón sobre la Garganta, isla, arcoíris de vidrio y selva con árboles de la jungla.
+  - `MisionesRuinas`: San Ignacio Miní con plaza, cruz, lapachos, iglesia en ruinas con fachada tallada y altar,
+    colegio con claustro y reloj de sol, y viviendas con galería de columnas.
+  - `MisionesSelva`: yerbal con tareferos, secadero con barbacuá, casa del colono, kiosco de chipá y el Hito Tres
+    Fronteras (ríos Iguazú y Paraná, obeliscos de Argentina, Brasil y Paraguay, mirador con mástil).
+  - `CuevasPombero`: mazmorra detrás de la cascada: gruta, río subterráneo (ahogados), puente de lianas, nido de
+    tarántulas, cueva del arcoíris, la guarida del Pombero (jefe) y el tesoro.
+  - 9 personajes (`MisionesTalk`) con regalos y 16 carteles.
+- `trap_check.py` reconoce más plantas y vidrios. Verificado: `smoke_misiones.sh`, `trap_check.py` (0 trabados en la
+  provincia y en la mazmorra), unit, quest, `smoke_mendoza.sh` y `smoke_cordoba.sh`.
+
 ### Mendoza completa con la mazmorra de las Minas de Paramillos (2026-12-12)
 - `Build/MendozaCiudad.php` (`mendoza-completa:v1`, ~129 mil bloques) se arma sola una vez sobre la provincia base:
   - `MendozaAndes`: el cono viejo se reemplaza por el Aconcagua (42 de alto) con glaciar en la cara sur, nieve, sendero

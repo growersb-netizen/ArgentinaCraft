@@ -74,6 +74,16 @@ $gen = match ($what) {
         if (isset($cfg["circuit"])) yield from \ArgentinaCraft\Core\Build\Circuit::ops(3, $cfg["circuit"]);
         yield from \ArgentinaCraft\Core\Build\MendozaCiudad::ops(3);
     })(),
+    "misiones" => (static function () use ($src): \Generator {
+        $cfg = json_decode(file_get_contents(dirname($src, 3) . "/content/worlds/layout.json"), true);
+        $cfg = $cfg["worlds"]["misiones"] ?? $cfg["misiones"];
+        yield from \ArgentinaCraft\Core\Build\ProvinceBlueprints::ops("misiones", 3, $cfg);
+        yield from \ArgentinaCraft\Core\Build\ArchitecturalDetail::ops("misiones", 3);
+        yield from \ArgentinaCraft\Core\Build\Interiors::ops("misiones", 3);
+        yield from \ArgentinaCraft\Core\Build\NightLighting::ops("misiones", 3);
+        if (isset($cfg["circuit"])) yield from \ArgentinaCraft\Core\Build\Circuit::ops(3, $cfg["circuit"]);
+        yield from \ArgentinaCraft\Core\Build\MisionesCiudad::ops(3);
+    })(),
 };
 $f = fopen($out, "w");
 foreach ($gen as [$x, $y, $z, $b]) {

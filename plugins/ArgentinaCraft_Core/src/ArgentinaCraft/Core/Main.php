@@ -58,6 +58,7 @@ use ArgentinaCraft\Core\Build\Catacumbas;
 use ArgentinaCraft\Core\Build\CordobaCiudad;
 use ArgentinaCraft\Core\Build\CordobaTalk;
 use ArgentinaCraft\Core\Build\MendozaCiudad;
+use ArgentinaCraft\Core\Build\MisionesCiudad;
 use ArgentinaCraft\Core\Build\CarlosPaz;
 use ArgentinaCraft\Core\Entity\AttractionActor;
 use ArgentinaCraft\Core\Build\NightLighting;
@@ -116,7 +117,7 @@ class Main extends PluginBase implements Listener {
     private ?DungeonGame $catacumbas = null;
     private bool $catacumbasBuilding = false;
     /** Ciudades completas de las provincias, cada una con su mazmorra. */
-    private const PROVINCE_CITIES = [CordobaCiudad::class, MendozaCiudad::class];
+    private const PROVINCE_CITIES = [CordobaCiudad::class, MendozaCiudad::class, MisionesCiudad::class];
     /** @var array<string, DungeonGame> mazmorras de las provincias, por mundo */
     private array $provinceDungeons = [];
     private ?string $provinceBuilding = null;

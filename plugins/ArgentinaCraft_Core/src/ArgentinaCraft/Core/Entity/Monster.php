@@ -71,6 +71,8 @@ abstract class Monster extends Living implements NeverSavedWithChunkEntity {
             "minero" => new CatMiner($location, $room, $arena),
             "hielo" => new CatStray($location, $room, $arena),
             "gigante" => new SnowGiant($location, $room, $arena),
+            "ahogado" => new CatDrowned($location, $room, $arena),
+            "pombero" => new Pombero($location, $room, $arena),
         };
     }
 
@@ -414,4 +416,33 @@ final class SnowGiant extends Boss {
     protected const NAME = "Gigante de las Nieves";
 
     public static function getNetworkTypeId(): string { return EntityIds::POLAR_BEAR; }
+}
+
+/** Ahogado del Río Escondido: sale del agua con su tridente. */
+final class CatDrowned extends Monster {
+    protected const HP = 22;
+    protected const SPEED = 0.11;
+    protected const DAMAGE = 3.0;
+    protected const NAME = "Ahogado";
+    public static function getNetworkTypeId(): string { return EntityIds::DROWNED; }
+    protected function heldItem(): ?Item { return VanillaItems::TRIDENT(); }
+}
+
+/** El Pombero: el duende de la selva de los cuentos guaraníes. Acá es grande, rápido y silba antes de pegar. */
+final class Pombero extends Boss {
+    public const MAX = 220;
+    protected const HP = self::MAX;
+    protected const SPEED = 0.12;
+    protected const DAMAGE = 5.5;
+    protected const ATTACK_TICKS = 24;
+    protected const KNOCKBACK = 0.9;
+    protected const SIGHT = 30.0;
+    protected const HEIGHT = 1.95;
+    protected const WIDTH = 0.6;
+    protected const SCALE = 1.7;
+    protected const NAME = "El Pombero";
+
+    public static function getNetworkTypeId(): string { return EntityIds::VINDICATOR; }
+
+    protected function heldItem(): ?Item { return VanillaItems::STICK(); }
 }

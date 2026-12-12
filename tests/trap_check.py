@@ -12,10 +12,13 @@ BOUNDS = tuple(int(v) for v in sys.argv[3].split(",")) if len(sys.argv) > 3 else
 _sp = [int(v) for v in sys.argv[4].split(",")] if len(sys.argv) > 4 else [0, 46]
 SPAWN = (_sp[0], G + 1, _sp[1])
 PASS = {"Air", "Carpet", "Lantern", "Soul Lantern", "Torch", "Rail", "Oak Sign", "Spruce Sign", "Cobweb", "Chain",
-        "Amethyst Cluster", "Mob Head", "Water", "Lava", "Ladder", "Oak Wall Sign", "Short Grass", "Tall Grass", "Fern", "Dandelion", "Poppy", "Flower Pot"}
+        "Amethyst Cluster", "Mob Head", "Water", "Lava", "Ladder", "Oak Wall Sign", "Short Grass", "Tall Grass", "Fern", "Dandelion", "Poppy", "Flower Pot",
+        "Vines", "Cave Vines", "Large Fern", "Allium", "Blue Orchid", "Oxeye Daisy", "Orange Tulip", "Red Tulip", "Spore Blossom",
+        "Dead Bush", "Small Dripleaf", "Candle", "Hanging Roots", "Glow Lichen"}
 LIQUID = {"Water", "Lava"}
 TALL = {"Oak Fence", "Spruce Fence", "Dark Oak Fence", "Cobblestone Wall", "Stone Brick Wall", "Cobbled Deepslate Wall",
-        "Mossy Cobblestone Wall", "Deepslate Brick Wall", "Oak Fence Gate", "Spruce Fence Gate"}
+        "Mossy Cobblestone Wall", "Deepslate Brick Wall", "Oak Fence Gate", "Spruce Fence Gate",
+        "Iron Bars", "Glass Pane", "Stained Glass Pane"}
 
 def preset(y):
     if y < 0: return "Bedrock"

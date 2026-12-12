@@ -111,3 +111,11 @@ Reglas del bloqueo: no desactivar auth, no abrir puertos a ciegas, no tocar mund
 - Se construye sola una vez (`mendoza-completa:v1`). 17 carteles, 10 personajes + El Minero Viejo.
 - Verificado: `smoke_mendoza.sh`, `trap_check.py` (0 trabados), unit, quest y `smoke_cordoba.sh`.
 - Pendiente: Misiones.
+
+## Misiones completa (2026-12-12)
+- Cataratas con pasarelas y Garganta del Diablo, San Ignacio Miní, yerbal y secadero, kiosco de chipá, Hito Tres
+  Fronteras y la mazmorra Cuevas del Pombero (jefe El Pombero, sin animales en peligro como enemigos).
+- Se construye sola una vez (`misiones-completa:v1`). 16 carteles, 9 personajes + armero.
+- Verificado: `smoke_misiones.sh`, `trap_check.py` (0 trabados), unit, quest, Mendoza y Córdoba.
+- Texturas: siguen las Faithful 64x; las rosas/negras en el celular se arreglaron borrando los datos en caché.
+- Pendiente: aplicarlo en el VPS.
