@@ -19,7 +19,7 @@ waitfor() { for _ in $(seq 1 "$2"); do [ "$(count "$1")" -ge 1 ] && return 0; sl
 
 rm -rf "$RT/worlds/castillo"
 DB="$RT/plugins/ArgentinaCraft_Core/argentinacraft.sqlite"
-[ -f "$DB" ] && "$RT/bin/php7/bin/php" -r '$p=new PDO("sqlite:".$argv[1]); $p->exec("DELETE FROM meta WHERE k=\"castillo:v1\"");' "$DB" 2>/dev/null
+[ -f "$DB" ] && "$RT/bin/php7/bin/php" -r '$p=new PDO("sqlite:".$argv[1]); $p->exec("DELETE FROM meta WHERE k IN (\"castillo:v1\",\"castillo:v2\",\"castillo:hub-gate:v1\")");' "$DB" 2>/dev/null
 start 10
 if waitfor "El Castillo y las Minas: listo" 120; then echo "  OK   castillo construido solo"; else echo "  FALLA: el castillo no se terminó"; FAIL=1; fi
 clean | grep -E "El Castillo|ERROR|CRITICAL|Exception" | grep -v "acprobe" | head -20
@@ -37,8 +37,15 @@ expect castillo 30 $L -30 "Lava"                # río de lava
 expect castillo 30 $((L+1)) -40 "Air"           # puente sobre la lava
 expect castillo 43 $((L+3)) -40 "Air"           # interior de la geoda
 expect castillo -20 $((L+1)) -46 "Rail"         # vía del carrito
+expect castillo 7 $((G+1)) 13 "Iron Bars"     # reja del aljibe (nadie se cae)
+expect castillo 7 $G 13 "Water"            # agua del aljibe a la vista
+if waitfor "Puerta del castillo en el HUB: lista" 60; then echo "  OK   puerta del castillo en el HUB"; else echo "  FALLA: no se armó la puerta del HUB"; FAIL=1; fi
+expect hub 0 3 45 "Glowstone"                 # centro del portal al castillo
+expect hub 0 4 45 "Air"                 # pasadizo libre
+expect hub 0 6 42 "Air"                 # arco de entrada
+expect hub 0 10 41 "Gold Block"          # adorno arriba del arco
 cmd "acprobe castillo 0 46"; clean | grep "Command output | top" | tail -1
 stop; start 12
-[ "$(count "El Castillo y las Minas: empezando")" -eq 0 ] && echo "  OK   al reiniciar NO reconstruye" || { echo "  FALLA: reconstruyó al reiniciar"; FAIL=1; }
+[ "$(count "El Castillo y las Minas: empezando")" -eq 0 ] && [ "$(count "Puerta del castillo en el HUB: lista")" -eq 0 ] && echo "  OK   al reiniciar NO reconstruye" || { echo "  FALLA: reconstruyó al reiniciar"; FAIL=1; }
 stop; rm -rf "$T"
 [ $FAIL -eq 0 ] && echo "CASTILLO OK" || { echo "CASTILLO FALLÓ"; exit 1; }

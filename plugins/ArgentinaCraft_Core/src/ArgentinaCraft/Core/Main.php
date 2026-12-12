@@ -91,6 +91,7 @@ class Main extends PluginBase implements Listener {
     private array $activeCircuits = [];
     private bool $stadiumBuilding = false;
     private bool $castleBuilding = false;
+    private bool $castleGateBuilding = false;
     private ?StadiumGame $stadium = null;
     private bool $penaltyBuilding = false;
     private ?string $detailBuilding = null;
@@ -139,6 +140,7 @@ class Main extends PluginBase implements Listener {
         } else {
             $this->layout = $layout;
             $this->portals = new PortalManager($layout);
+            $this->portals->add("hub", "castillo", "El Castillo y las Minas", Castle::HUB_PAD[0], Castle::HUB_PAD[1], Castle::WORLD);
         }
 
         @mkdir($this->getDataFolder(), 0755, true);
@@ -175,6 +177,7 @@ class Main extends PluginBase implements Listener {
             $this->refreshStadium();
             $this->refreshLaBoca();
             $this->refreshCastle();
+            $this->refreshCastleGate();
         }), 20);
         $this->getScheduler()->scheduleRepeatingTask(new \pocketmine\scheduler\ClosureTask(function (): void {
             $this->refreshGuides();
@@ -191,6 +194,7 @@ class Main extends PluginBase implements Listener {
             $this->refreshStadium();
             $this->refreshLaBoca();
             $this->refreshCastle();
+            $this->refreshCastleGate();
         }), 40);
         $this->getLogger()->info("ArgentinaCraft Core listo. Portales: " . ($this->portals?->count() ?? 0) . ", provincias: " . count(self::PROVINCES));
     }
@@ -1497,6 +1501,35 @@ class Main extends PluginBase implements Listener {
             }, 2500);
     }
 
+    private function refreshCastleGate(): void {
+        if ($this->db === null || $this->castleGateBuilding || $this->db->getMeta(Castle::HUB_META) === "ready"
+            || $this->db->getMeta("built:hub") === null) {
+            return;
+        }
+        $world = $this->getServer()->getWorldManager()->getWorldByName("hub");
+        if ($world === null) {
+            return;
+        }
+        $this->castleGateBuilding = true;
+        BuildRunner::start($this, $world, Castle::HUB_BOUNDS, Castle::hubGateOps(...),
+            function (bool $ok, string $reason) use ($world): void {
+                $this->castleGateBuilding = false;
+                if (!$ok) {
+                    $this->getLogger()->error("Puerta del castillo en el HUB: " . $reason);
+                    return;
+                }
+                $y = $world->getSpawnLocation()->getFloorY();
+                foreach (Castle::HUB_SIGNS as [$x, $z, $title, $detail]) {
+                    if (!Wayfinding::placeSign($world, $x, $y, $z, $title, $detail)) {
+                        $this->getLogger()->warning("Puerta del castillo: no pude poner el cartel en " . $x . "," . $z);
+                    }
+                }
+                $world->save(true);
+                $this->db?->setMeta(Castle::HUB_META, "ready");
+                $this->getLogger()->info("Puerta del castillo en el HUB: lista (" . $reason . ")");
+            }, 2500);
+    }
+
     public function teleportToCastle(Player $player): void {
         $world = $this->getServer()->getWorldManager()->getWorldByName(Castle::WORLD);
         if ($world === null || $this->db?->getMeta(Castle::META) !== "ready") {
@@ -1665,6 +1698,8 @@ class Main extends PluginBase implements Listener {
         $this->portals->mark($player, $now);
         if ($portal["dest"] === "hub") {
             $this->teleportToHub($player, true);
+        } elseif ($portal["dest"] === Castle::WORLD) {
+            $this->teleportToCastle($player);
         } else {
             $this->teleportToProvince($player, $portal["dest"]);
         }

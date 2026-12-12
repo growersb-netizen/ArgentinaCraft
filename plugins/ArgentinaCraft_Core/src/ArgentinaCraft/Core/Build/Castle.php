@@ -25,7 +25,7 @@ final class Castle {
     public const WORLD = "castillo";
     /** Mundo plano con 58 capas de piedra para poder excavar en serio. Pasto en y=63. */
     public const PRESET = "2;bedrock,58xstone,4xdirt,grass;1;";
-    public const META = "castillo:v1";
+    public const META = "castillo:v2";
     public const BOUNDS = [-52, -92, 48, 50];
     public const DEPTH = 24;
     public const SPAWN = [0, 46];
@@ -57,6 +57,97 @@ final class Castle {
     private const CAVE = [15, -40, 25, 20, 16];
     /** Esquinas del recorrido del carrito (también llevan rieles). */
     private const RIDE_CORNERS = [[-2, -46], [-40, -46], [-40, -70], [15, -70], [15, -46], [-2, -46]];
+
+    /** Puerta del castillo en el HUB: camino desde la plaza, torre de entrada y pad que lleva al castillo. */
+    public const HUB_META = "castillo:hub-gate:v1";
+    public const HUB_BOUNDS = [-11, 25, 11, 52];
+    public const HUB_PAD = [0, 45];
+    public const HUB_SIGNS = [[3, 28, "El Castillo", "Seguí el camino"], [-4, 39, "El Castillo", "Pisá el portal"]];
+
+    public static function hubGateOps(int $g): \Generator {
+        [$px, $pz] = self::HUB_PAD;
+        // camino de piedra desde el borde de la plaza, con faroles
+        for ($z = 27; $z <= 41; $z++) {
+            for ($x = -2; $x <= 2; $x++) {
+                yield [$x, $g, $z, abs($x) === 2 ? V::POLISHED_ANDESITE() : self::stone($x, $g, $z)];
+            }
+            if ($z % 4 === 1) {
+                yield from self::post(-3, $g + 1, $z);
+                yield from self::post(3, $g + 1, $z);
+            }
+        }
+        // torre de entrada: muros de x -7..7, z 42..48
+        for ($x = -7; $x <= 7; $x++) {
+            for ($z = 42; $z <= 48; $z++) {
+                for ($y = $g; $y <= $g + 11; $y++) {
+                    $inPassage = abs($x) <= 2 && $y >= $g + 1 && $y <= $g + 5;
+                    $inside = abs($x) <= 6 && $z >= 43 && $z <= 47 && $y >= $g + 7 && $y <= $g + 10;
+                    if ($y === $g) {
+                        yield [$x, $y, $z, abs($x) <= 2 ? V::SMOOTH_STONE() : self::stone($x, $y, $z)];
+                    } elseif ($inPassage || $inside) {
+                        yield [$x, $y, $z, V::AIR()];
+                    } else {
+                        yield [$x, $y, $z, ($y === $g + 6 && abs($x) <= 3 && ($z === 42 || $z === 48)) ? V::CHISELED_STONE_BRICKS() : self::stone($x, $y, $z)];
+                    }
+                }
+                // almenas
+                if ((abs($x) === 7 || $z === 42 || $z === 48)) {
+                    yield [$x, $g + 12, $z, ($x + $z) % 2 === 0 ? self::stone($x, $g + 12, $z) : V::AIR()];
+                }
+            }
+        }
+        // ventanitas con rejas sobre el arco
+        foreach ([-5, 5] as $x) {
+            foreach ([42, 48] as $z) {
+                yield [$x, $g + 8, $z, V::IRON_BARS()];
+                yield [$x, $g + 9, $z, V::IRON_BARS()];
+            }
+        }
+        // pad del portal: celeste con sol en el centro, y luces del pasadizo
+        for ($x = $px - 2; $x <= $px + 2; $x++) {
+            for ($z = $pz - 2; $z <= $pz + 2; $z++) {
+                yield [$x, $g, $z, ($x === $px && $z === $pz) ? V::GLOWSTONE() : self::concrete(DyeColor::LIGHT_BLUE)];
+            }
+        }
+        foreach ([[-3, 43], [3, 43], [-3, 47], [3, 47]] as [$x, $z]) {
+            yield [$x, $g + 4, $z, V::LANTERN()->setHanging(true)];
+        }
+        // rastrillo levantado
+        for ($x = -2; $x <= 2; $x++) {
+            yield [$x, $g + 5, 42, V::IRON_BARS()];
+        }
+        // dos torres redondas a los costados, con techo cónico y bandera
+        foreach ([-9, 9] as $cx) {
+            $cz = 45;
+            for ($y = $g; $y <= $g + 17; $y++) {
+                for ($x = $cx - 3; $x <= $cx + 3; $x++) {
+                    for ($z = $cz - 3; $z <= $cz + 3; $z++) {
+                        $d = sqrt(($x - $cx) ** 2 + ($z - $cz) ** 2);
+                        if ($d <= 3.2) {
+                            $win = $d > 2.4 && ($y === $g + 10 || $y === $g + 11) && ($x === $cx || $z === $cz);
+                            yield [$x, $y, $z, $win ? V::GLASS_PANE() : self::stone($x, $y, $z)];
+                        }
+                    }
+                }
+            }
+            for ($k = 0; $k <= 5; $k++) {
+                $r = 3.6 - $k * 0.65;
+                for ($x = $cx - 4; $x <= $cx + 4; $x++) {
+                    for ($z = $cz - 4; $z <= $cz + 4; $z++) {
+                        if (sqrt(($x - $cx) ** 2 + ($z - $cz) ** 2) <= $r) {
+                            yield [$x, $g + 18 + $k, $z, V::DEEPSLATE_TILES()];
+                        }
+                    }
+                }
+            }
+            for ($y = $g + 24; $y <= $g + 27; $y++) {
+                yield [$cx, $y, $cz, V::OAK_FENCE()];
+            }
+            yield from self::flag(fn(int $dx, int $dy): array => [$cx + 1 + $dx, $g + 25 + $dy, $cz]);
+        }
+        // nombre arriba del arco
+        yield [0, $g + 7, 41, V::GOLD()];
+    }
 
     public static function ops(int $g): \Generator {
         $l = $g - self::DEPTH;
@@ -100,6 +191,7 @@ final class Castle {
     }
 
     private static function wool(DyeColor $c): Block { return V::WOOL()->setColor($c); }
+    private static function concrete(DyeColor $c): Block { return V::CONCRETE()->setColor($c); }
     private static function carpet(DyeColor $c): Block { return V::CARPET()->setColor($c); }
     private static function hanging(): Block { return V::LANTERN()->setHanging(true); }
 
@@ -730,10 +822,11 @@ final class Castle {
                 $d = sqrt(($x - 7) ** 2 + ($z - 13) ** 2);
                 if ($d <= 1.2) {
                     yield [$x, $g - 6, $z, V::STONE_BRICKS()];
-                    for ($y = $g - 5; $y <= $g - 1; $y++) {
+                    for ($y = $g - 5; $y <= $g; $y++) {
                         yield [$x, $y, $z, V::WATER()];
                     }
-                    yield [$x, $g, $z, V::AIR()];
+                    // reja al ras del borde: se ve el agua pero nadie se cae adentro
+                    yield [$x, $g + 1, $z, V::IRON_BARS()];
                 } elseif ($d <= 2.3) {
                     for ($y = $g - 6; $y <= $g + 1; $y++) {
                         yield [$x, $y, $z, self::stone($x, $y, $z)];
