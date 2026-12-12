@@ -34,6 +34,7 @@ use pocketmine\utils\TextFormat as TF;
 use pocketmine\math\Vector3;
 use pocketmine\world\Position;
 use ArgentinaCraft\Core\Build\BuildRunner;
+use ArgentinaCraft\Core\Build\BuenosAiresCity;
 use ArgentinaCraft\Core\Build\HubBlueprint;
 use ArgentinaCraft\Core\Build\Wayfinding;
 use ArgentinaCraft\Core\Build\VisitorStation;
@@ -92,6 +93,7 @@ class Main extends PluginBase implements Listener {
     private bool $stadiumBuilding = false;
     private bool $castleBuilding = false;
     private bool $castleGateBuilding = false;
+    private bool $cityBuilding = false;
     private ?StadiumGame $stadium = null;
     private bool $penaltyBuilding = false;
     private ?string $detailBuilding = null;
@@ -178,6 +180,7 @@ class Main extends PluginBase implements Listener {
             $this->refreshLaBoca();
             $this->refreshCastle();
             $this->refreshCastleGate();
+            $this->refreshBuenosAiresCity();
         }), 20);
         $this->getScheduler()->scheduleRepeatingTask(new \pocketmine\scheduler\ClosureTask(function (): void {
             $this->refreshGuides();
@@ -195,6 +198,7 @@ class Main extends PluginBase implements Listener {
             $this->refreshLaBoca();
             $this->refreshCastle();
             $this->refreshCastleGate();
+            $this->refreshBuenosAiresCity();
         }), 40);
         $this->getLogger()->info("ArgentinaCraft Core listo. Portales: " . ($this->portals?->count() ?? 0) . ", provincias: " . count(self::PROVINCES));
     }
@@ -1541,6 +1545,52 @@ class Main extends PluginBase implements Listener {
                 $world->save(true);
                 $this->db?->setMeta(Castle::HUB_META, "ready");
                 $this->getLogger()->info("Puerta del castillo en el HUB: lista (" . $reason . ")");
+            }, 2500);
+    }
+
+    /** Centro de Buenos Aires completo: se arma una sola vez, cuando todo lo demás del mundo ya está. */
+    private function refreshBuenosAiresCity(): void {
+        $name = BuenosAiresCity::WORLD;
+        if ($this->db === null || $this->cityBuilding || $this->db->getMeta(BuenosAiresCity::META) === "ready"
+            || $this->db->getMeta("night-lighting:v1:" . $name) === null
+            || $this->db->getMeta("interiors:v1:" . $name) === null
+            || (isset($this->layout[$name]["circuit"]) && $this->db->getMeta("circuit:v1:" . $name) === null)) {
+            return;
+        }
+        $world = $this->getServer()->getWorldManager()->getWorldByName($name);
+        if ($world === null) {
+            return;
+        }
+        $this->cityBuilding = true;
+        // Los carteles que ya están (paradas, exhibiciones, circuito) no se pisan.
+        $ops = static function (int $g) use ($world): \Generator {
+            foreach (BuenosAiresCity::ops($g) as $op) {
+                if ($world->getBlockAt($op[0], $op[1], $op[2]) instanceof \pocketmine\block\BaseSign) {
+                    continue;
+                }
+                yield $op;
+            }
+        };
+        BuildRunner::start($this, $world, BuenosAiresCity::BOUNDS, $ops,
+            function (bool $ok, string $reason) use ($world): void {
+                $this->cityBuilding = false;
+                if (!$ok) {
+                    $this->getLogger()->error("Centro de Buenos Aires: " . $reason);
+                    return;
+                }
+                $y = $world->getSpawnLocation()->getFloorY();
+                $placed = 0;
+                $signs = BuenosAiresCity::signs();
+                foreach ($signs as [$x, $z, $title, $detail]) {
+                    if (Wayfinding::placeSign($world, $x, $y, $z, $title, $detail)) {
+                        $placed++;
+                    } else {
+                        $this->getLogger()->warning("Centro de Buenos Aires: no pude poner el cartel de " . $title);
+                    }
+                }
+                $world->save(true);
+                $this->db?->setMeta(BuenosAiresCity::META, "ready");
+                $this->getLogger()->info("Centro de Buenos Aires: listo, " . $placed . "/" . count($signs) . " carteles (" . $reason . ")");
             }, 2500);
     }
 

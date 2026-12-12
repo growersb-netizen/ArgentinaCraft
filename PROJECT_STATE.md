@@ -60,4 +60,12 @@ Reglas del bloqueo: no desactivar auth, no abrir puertos a ciegas, no tocar mund
 - Verificado local: se construye solo (75.215 bloques en ~2 s), 15 carteles puestos, no reconstruye al reiniciar
   (`tests/smoke_castle.sh` CASTILLO OK), unit/quest/kart OK. Update simulado: instala motor + plugin, no-op si está al día,
   vuelta atrás completa (motor, plugin y código) si no arranca bien.
-- Falta: aplicarlo en el VPS (la misma línea del motor) y que Noah lo recorra. Después, seguir provincia por provincia con el mismo nivel.
+- Aplicado en el VPS el 2026-12-12 y Noah lo recorrió (pidió arreglar el pozo y que no se muera de hambre: hecho).
+
+## Centro de Buenos Aires, primera tanda (2026-12-12)
+- `Build/BaKit|BaPlaza|BaAvenida|BaColon|BuenosAiresCity.php`; `refreshBuenosAiresCity()` en `Main.php` (meta `ba-ciudad:v1`),
+  se arma después de iluminación, interiores y circuito; no pisa carteles existentes ni la zona de llegada (x -8..8, z 6..19).
+- Verificado local sobre el mundo ya construido: 444.219 bloques, 18/18 carteles, no reconstruye al reiniciar
+  (`tests/smoke_ba_city.sh` CENTRO OK); revisión de trampas 0 trabados (castillo, puerta del HUB y Buenos Aires).
+- Hambre apagada fuera de la reserva de supervivencia (`applyMode`).
+- Falta: aplicarlo en el VPS. Segunda tanda: Corrientes completa (teatros), Güerrín y La Ideal, Planetario y personajes.

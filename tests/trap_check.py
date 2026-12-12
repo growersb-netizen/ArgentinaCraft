@@ -32,12 +32,13 @@ for x, y, z, n in csv.reader(open(sys.argv[1])):
 def blk(x, y, z):
     return cells.get((x, y, z)) or preset(y)
 
-def passable(n): return n in PASS or n.endswith("Sign") or n.endswith("Pressure Plate") or n.endswith("Button")
+def passable(n): return n in PASS or n.endswith("Carpet") or n.endswith("Sign") or n.endswith("Pressure Plate") or n.endswith("Button")
+def tall(n): return n in TALL or n.endswith(" Wall") or n.endswith(" Fence") or n.endswith(" Fence Gate")
 def top(x, y, z):
     """altura de apoyo si los pies están en y (None si no hay apoyo)."""
     b = blk(x, y - 1, z)
     if passable(b): return None
-    return (y - 1) + (1.5 if b in TALL else 1.0)
+    return (y - 1) + (1.5 if tall(b) else 1.0)
 
 def inside(x, z):
     return BOUNDS[0] - 2 <= x <= BOUNDS[2] + 2 and BOUNDS[1] - 2 <= z <= BOUNDS[3] + 2
@@ -58,10 +59,19 @@ def moves(s):
     level = top(x, y, z)
     if swim:
         # en la superficie del agua se puede salir a un borde 1 bloque más alto que el agua (como de un río)
-        level = y + 0.75 if blk(x, y + 1, z) not in LIQUID else y - 0.4
+        deep = blk(x, y - 1, z) in LIQUID
+        if not deep and top(x, y, z) is not None:
+            level = top(x, y, z)   # agua baja: se está parado en el fondo, se salta como en tierra
+        else:
+            level = y + 0.75 if blk(x, y + 1, z) not in LIQUID else y - 0.4
     elif level is None:
         level = y - 1
     out = []
+    # trepar por una escalera de mano (los pies o la cabeza tocan la escalera)
+    if (here == "Ladder" or blk(x, y + 1, z) == "Ladder") and ok(x, y + 1, z):
+        out.append((x, y + 1, z))
+    if here == "Ladder" and ok(x, y - 1, z):
+        out.append((x, y - 1, z))
     # nadar hacia arriba
     if swim and ok(x, y + 1, z):
         out.append((x, y + 1, z))
@@ -81,7 +91,7 @@ def moves(s):
             if t is not None and t - level <= 1.25:
                 out.append((nx, y + 1, nz))
         # desde la superficie del agua se trepa a un borde que está 1 bloque arriba del agua
-        if swim and blk(x, y + 1, z) not in LIQUID and ok(nx, y + 2, nz) \
+        if swim and blk(x, y - 1, z) in LIQUID and blk(x, y + 1, z) not in LIQUID and ok(nx, y + 2, nz) \
                 and passable(blk(x, y + 2, z)) and passable(blk(x, y + 3, z)):
             t = top(nx, y + 2, nz)
             if t is not None and t <= y + 2:

@@ -2,6 +2,21 @@
 
 ## Sin publicar (pre-V1.0)
 
+### Centro de Buenos Aires, primera tanda (2026-12-12)
+- Se arma solo una vez (`ba-ciudad:v1`, ~444 mil bloques) cuando el resto de Buenos Aires ya está, sin tocar la llegada,
+  el arco al HUB, el guía ni los carteles que ya existen. Clases nuevas en `Build/`: `BaKit`, `BaPlaza`, `BaAvenida`,
+  `BaColon`, `BuenosAiresCity`.
+- Plaza de Mayo con pirámide, fuentes, palmeras, jacarandás y lapachos; Casa Rosada de 3 pisos con patio de las palmeras,
+  escalera de honor, balcón, Salón Blanco, despacho, oficinas y helipuerto; Cabildo con recova, torre, campana, calabozo
+  y patio con aljibe; Catedral con pórtico, naves, retablo, mausoleo de San Martín y cúpula; Café Tortoni con billar y tango.
+- 9 de Julio: carriles, sendas peatonales, semáforos, Metrobus con paradas, bulevar con árboles y 14 edificios con
+  locales temáticos, pisos amueblados, escaleras y terraza. Obelisco con puerta y escalera de mano hasta el mirador.
+- Teatro Colón: plaza, pórtico, foyer con escalera de honor y galerías, sala en herradura con platea, 4 pisos de palcos,
+  foso de orquesta de un bloque, escenario con telón, decorado, araña y cúpula pintada. 18 carteles nuevos.
+- El hambre queda apagada fuera de la reserva de supervivencia (en el castillo se morían de hambre).
+- Revisión de trampas: también Buenos Aires (0 lugares donde quedar trabado); el modelo ahora sube y baja escaleras de mano
+  y trata muros y cercas de cualquier material como no saltables. Prueba nueva: `tests/smoke_ba_city.sh`.
+
 ### El Castillo y las Minas (2026-12-12)
 - Mundo nuevo `castillo` (plano, se construye solo una vez, ~75 mil bloques): camino con faroles, foso con agua y puente,
   muralla con almenas y adarve, 4 torres redondas con escalera caracol, ventanas y techo cónico con bandera argentina,
