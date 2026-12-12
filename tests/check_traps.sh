@@ -8,6 +8,10 @@ T=$(mktemp -d)
 "$PHP" tests/dump_build.php "$PHAR" castle "$T/castle.csv" 2>/dev/null
 "$PHP" tests/dump_build.php "$PHAR" hubgate "$T/hubgate.csv" 2>/dev/null
 echo "== castillo"; python3 tests/trap_check.py "$T/castle.csv"
+"$PHP" tests/dump_build.php "$PHAR" catacumbas "$T/catacumbas.csv" 2>/dev/null
+# las 7 salas de las Catacumbas (con las rejas abiertas) y volver al castillo
+CAT_TARGETS="mazmorra:-19,40,-30;armeria:-18,26,-60;cripta:-18,26,-76;pasillo:-18,26,-96;aranas:-18,26,-117;antesala:-18,26,-133;rey:-18,26,-150;estrado:-18,28,-172;tesoro:-27,26,-182"
+echo "== Catacumbas debajo del castillo"; TARGETS="$CAT_TARGETS" python3 tests/trap_check.py "$T/catacumbas.csv" 63 -52,-192,48,50 0,46
 echo "== puerta del castillo en el HUB"; python3 tests/trap_check.py "$T/hubgate.csv" 3 -11,25,11,52 0,24
 "$PHP" tests/dump_ba.php "$PHAR" "$T/ba.csv" 2>/dev/null
 # lugares a los que se tiene que poder llegar caminando (cúpula, pullman, torre, milonga, etc.)

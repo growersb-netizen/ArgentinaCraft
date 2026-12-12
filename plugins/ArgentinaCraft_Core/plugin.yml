@@ -73,6 +73,10 @@ commands:
     description: "Consulta un bloque (verificación de construcciones)"
     usage: "/acprobe <mundo> <x> <y> <z>"
     permission: argentinacraft.admin
+  accatacumbas:
+    description: "Prueba de las Catacumbas (salas, monstruos y rejas)"
+    usage: "/accatacumbas <sala> <pelear|herir|ganar|estado>"
+    permission: argentinacraft.admin
 
 permissions:
   argentinacraft.teleport.hub:

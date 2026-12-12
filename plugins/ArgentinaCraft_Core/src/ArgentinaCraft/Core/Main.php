@@ -50,6 +50,7 @@ use ArgentinaCraft\Core\Build\Corrientes;
 use ArgentinaCraft\Core\Build\Bombonera;
 use ArgentinaCraft\Core\Build\AdventureSites;
 use ArgentinaCraft\Core\Build\Castle;
+use ArgentinaCraft\Core\Build\Catacumbas;
 use ArgentinaCraft\Core\Entity\AttractionActor;
 use ArgentinaCraft\Core\Build\NightLighting;
 use ArgentinaCraft\Core\Entity\CityWalker;
@@ -98,6 +99,8 @@ class Main extends PluginBase implements Listener {
     private bool $cityBuilding = false;
     private bool $city2Building = false;
     private ?StadiumGame $stadium = null;
+    private ?CatacumbasGame $catacumbas = null;
+    private bool $catacumbasBuilding = false;
     private bool $penaltyBuilding = false;
     private ?string $detailBuilding = null;
     private bool $laBocaBuilding = false;
@@ -158,6 +161,12 @@ class Main extends PluginBase implements Listener {
         }
 
         $this->stadium = new StadiumGame($this, $this->db);
+        $this->catacumbas = new CatacumbasGame($this, $this->db,
+            fn(Player $player) => $this->celebrateDiscovery($player),
+            fn(Player $player) => $this->teleportToCastle($player));
+        $this->getScheduler()->scheduleRepeatingTask(new \pocketmine\scheduler\ClosureTask(function (): void {
+            $this->catacumbas?->tick();
+        }), 10);
         $this->loadQuests();
         $this->loadShop();
         $this->models = $this->readJson("content/construction/models.json")["models"] ?? [];
@@ -186,6 +195,8 @@ class Main extends PluginBase implements Listener {
             $this->refreshBuenosAiresCity();
             $this->refreshBaSegundaTanda();
             $this->refreshBaStaff(true);
+            $this->refreshCatacumbas();
+            $this->refreshCatacumbasStaff(true);
         }), 20);
         $this->getScheduler()->scheduleRepeatingTask(new \pocketmine\scheduler\ClosureTask(function (): void {
             $this->refreshGuides();
@@ -206,6 +217,8 @@ class Main extends PluginBase implements Listener {
             $this->refreshBuenosAiresCity();
             $this->refreshBaSegundaTanda();
             $this->refreshBaStaff();
+            $this->refreshCatacumbas();
+            $this->refreshCatacumbasStaff();
         }), 40);
         $this->getLogger()->info("ArgentinaCraft Core listo. Portales: " . ($this->portals?->count() ?? 0) . ", provincias: " . count(self::PROVINCES));
     }
@@ -332,6 +345,7 @@ class Main extends PluginBase implements Listener {
             $this->endPenaltyRound($player);
             $this->stadium?->clear($player);
         }
+        $this->catacumbas?->shutdown();
         foreach (array_merge($this->guides, $this->wildlife, $this->pedestrians, $this->residents) as $entity) {
             if (!$entity->isClosed()) {
                 $entity->close();
@@ -479,6 +493,10 @@ class Main extends PluginBase implements Listener {
         if (!($victim instanceof Player)) {
             return;
         }
+        // En las Catacumbas los monstruos y las trampas sí pegan (y si te ganan, volvés a la última sala ganada).
+        if ($this->catacumbas?->handleDamage($e) === true) {
+            return;
+        }
         $e->cancel();
         if ($e->getCause() === EntityDamageEvent::CAUSE_VOID) {
             $this->teleportToHub($victim, true);
@@ -513,6 +531,10 @@ class Main extends PluginBase implements Listener {
         }
         $tile = $world->getTile($p);
         if ($name === Castle::WORLD && $tile instanceof Sign && $this->interactCastle($player, $p, $tile)) {
+            $e->cancel();
+            return;
+        }
+        if ($name === Castle::WORLD && $tile instanceof Sign && $this->catacumbas?->interactSign($player, $p, $tile) === true) {
             $e->cancel();
             return;
         }
@@ -1696,6 +1718,69 @@ class Main extends PluginBase implements Listener {
         }
     }
 
+    /** Las Catacumbas: la mazmorra para pelear, debajo de las mazmorras del castillo. */
+    private function refreshCatacumbas(): void {
+        if ($this->db === null || $this->catacumbasBuilding || $this->castleBuilding
+            || $this->db->getMeta(Castle::META) !== "ready" || $this->db->getMeta(Catacumbas::META) === "ready") {
+            return;
+        }
+        $world = $this->getServer()->getWorldManager()->getWorldByName(Catacumbas::WORLD);
+        if ($world === null) {
+            return;
+        }
+        $this->catacumbasBuilding = true;
+        $this->getLogger()->info("Catacumbas: empezando la construcción");
+        BuildRunner::start($this, $world, Catacumbas::BOUNDS, static fn(int $g): \Generator => Catacumbas::ops($g),
+            function (bool $ok, string $reason) use ($world): void {
+                $this->catacumbasBuilding = false;
+                if (!$ok) {
+                    $this->getLogger()->error("Catacumbas: " . $reason);
+                    return;
+                }
+                $g = $world->getSpawnLocation()->getFloorY() - 1;
+                $placed = 0;
+                $signs = Catacumbas::signs($g);
+                foreach ($signs as [$x, $y, $z, $title, $detail]) {
+                    if (Wayfinding::placeSign($world, $x, $y, $z, $title, $detail)) {
+                        $placed++;
+                    } else {
+                        $this->getLogger()->warning("Catacumbas: no pude poner el cartel de " . $title);
+                    }
+                }
+                $world->save(true);
+                $this->db?->setMeta(Catacumbas::META, "ready");
+                $this->getLogger()->info("Catacumbas: listo, " . $placed . "/" . count($signs) . " carteles (" . $reason . ")");
+                $this->refreshCatacumbasStaff(true);
+            }, 2500);
+    }
+
+    /** El armero de las Catacumbas, que te equipa antes de pelear. */
+    private function refreshCatacumbasStaff(bool $load = false): void {
+        $key = "cat:armero";
+        if ($this->db?->getMeta(Catacumbas::META) !== "ready" || (isset($this->guides[$key]) && !$this->guides[$key]->isClosed())) {
+            return;
+        }
+        $world = $this->getServer()->getWorldManager()->getWorldByName(Catacumbas::WORLD);
+        if ($world === null) {
+            return;
+        }
+        [$x, $z, $yaw] = Catacumbas::ARMERO;
+        $y = Catacumbas::floor($world->getSpawnLocation()->getFloorY() - 1) + 1;
+        if ($load) {
+            $world->loadChunk($x >> 4, $z >> 4);
+        }
+        if (!$world->isChunkLoaded($x >> 4, $z >> 4)) {
+            return;
+        }
+        $guide = new Guide(new Location($x + 0.5, $y, $z + 0.5, $world, $yaw, 0), $key, "Armero", "5a5a5a",
+            function (Player $player): void {
+                $this->catacumbas?->armero($player);
+            });
+        $this->guides[$key] = $guide;
+        $guide->spawnToAll();
+        $this->getLogger()->info("Catacumbas: el armero está en su puesto");
+    }
+
     public function teleportToCastle(Player $player): void {
         $world = $this->getServer()->getWorldManager()->getWorldByName(Castle::WORLD);
         if ($world === null || $this->db?->getMeta(Castle::META) !== "ready") {
@@ -1710,6 +1795,9 @@ class Main extends PluginBase implements Listener {
         $this->applyMode($player);
         $this->portals?->mark($player, microtime(true));
         $player->sendMessage(TF::GOLD . "El Castillo y las Minas" . TF::RESET . " · Cruzá el puente, subí a las torres y bajá a las minas por la escalera del patio.");
+        if ($this->db?->getMeta(Catacumbas::META) === "ready") {
+            $player->sendMessage(TF::RED . "¿Te animás a pelear?" . TF::RESET . " En el fondo de las mazmorras hay una escalera que baja a las Catacumbas.");
+        }
     }
 
     private function interactCastle(Player $player, Position $position, Sign $tile): bool {
@@ -1989,6 +2077,27 @@ class Main extends PluginBase implements Listener {
         }
         if ($cmd === "acprobe") {
             return $this->cmdProbe($sender, $args);
+        }
+        if ($cmd === "accatacumbas") {
+            // prueba automática: /accatacumbas <sala> <pelear|herir|ganar|estado>
+            $game = $this->catacumbas;
+            if ($game === null || count($args) !== 2) {
+                $sender->sendMessage("Uso: /accatacumbas <cripta|pasillo|aranas|rey> <pelear|herir|ganar|estado>");
+                return true;
+            }
+            $out = match ($args[1]) {
+                "pelear" => $game->debugFight($args[0], false),
+                "ganar" => $game->debugFight($args[0], true),
+                "herir" => $game->debugHurtKing(),
+                default => "",
+            };
+            $game->debugSettle($args[0]);
+            $state = [];
+            foreach ($game->debugState() as $room => $v) {
+                $state[] = $room . "=" . $v;
+            }
+            $sender->sendMessage("catacumbas " . $out . " | " . implode(" ", $state));
+            return true;
         }
         if (!($sender instanceof Player)) {
             $sender->sendMessage(TF::RED . "Este comando solo se usa dentro del juego.");

@@ -2,6 +2,23 @@
 
 ## Sin publicar (pre-V1.0)
 
+### Las Catacumbas: mazmorra para pelear debajo del castillo (2026-12-12)
+- Se arma sola una vez (`catacumbas:v1`, ~37 mil bloques) cuando el castillo ya está. Se baja por una escalera nueva al
+  fondo de las mazmorras (pasa por debajo del túnel de la mina). 7 salas en fila: Armería, Cripta de los Zombis, Pasillo
+  de las Flechas, Nido de las Arañas, Antesala, Sala del Rey y Tesoro del Rey. `Build/Catacumbas.php`.
+- Monstruos propios (`Entity/Monster.php`): zombis, momia, esqueletos con arco, arañas, arañitas y el Rey de las
+  Catacumbas (esqueleto negro grande con corona y barra de vida). Persiguen, pegan y disparan solo dentro de su sala;
+  no se guardan en el mapa.
+- `CatacumbasGame`: la sala larga a sus monstruos cuando entrás y la reja se abre cuando los vencés; calaveras que tiran
+  flechas en el pasillo; el Rey llama a dos guardias a 2/3 y a 1/3 de vida. Si te ganan no te morís: volvés curado a la
+  última sala ganada. Te curás en las salas tranquilas. Un minuto sin nadie abajo y todo vuelve a empezar.
+- Premio: Espada del Rey (diamante, filo III) y Corona del Rey (protección II) una sola vez, 100 monedas la primera vez y
+  20 por día después, mejor tiempo y cantidad de victorias (cartel «Tus récords»). Armero que equipa con espada, arco,
+  flechas, armadura de hierro y manzanas doradas.
+- Solo dentro de las Catacumbas los monstruos y sus flechas hacen daño; caídas, fuego, lava y jugadores siguen sin hacer.
+- Pruebas: `tests/smoke_catacumbas.sh` (servidor real, comando de prueba `/accatacumbas`) y la revisión de trampas ahora
+  recorre las 7 salas con las rejas abiertas.
+
 ### Buenos Aires segunda tanda: Corrientes y Planetario (2026-12-12)
 - Se arma solo una vez (`ba-corrientes:v2`, ~895 mil bloques) cuando la primera tanda ya está. Rehace la calle Corrientes
   entre la 9 de Julio y Paraná con veredas, cordones, faroles, paradas de colectivo, cruces de Suipacha y Paraná.

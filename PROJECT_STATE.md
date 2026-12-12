@@ -79,4 +79,11 @@ Reglas del bloqueo: no desactivar auth, no abrir puertos a ciegas, no tocar mund
   Astral, Lola Membrives, librerías, disquería, kiosco, paseo), 15 personajes que hablan y dan cosas, 8 peatones.
 - Verificado local: 895.143 bloques, 21/21 carteles, 15 personajes, no reconstruye al reiniciar
   (`tests/smoke_ba_corrientes.sh` CORRIENTES OK); trampas 0 trabados y 16 lugares clave alcanzables.
+- Aplicado en el VPS (2026-12-12).
+
+## Las Catacumbas (2026-12-12)
+- Noah se aburría a los 2-3 minutos; Rodri eligió «Pelear». Mazmorra de 7 salas debajo del castillo con monstruos,
+  trampas, jefe final y premio (ver CHANGELOG). Revisión de trampas OK y `tests/smoke_catacumbas.sh` OK en runtime/.
+- No probado con un jugador real: cuánto pegan y cuánto aguantan los monstruos. Si es muy difícil o muy fácil para Noah,
+  se ajustan HP/DAMAGE en `Entity/Monster.php`.
 - Falta: aplicarlo en el VPS.
