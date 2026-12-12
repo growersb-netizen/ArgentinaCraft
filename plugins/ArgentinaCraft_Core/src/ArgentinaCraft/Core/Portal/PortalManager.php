@@ -61,6 +61,11 @@ final class PortalManager {
         }
     }
 
+    /** Portal extra que no sale de layout.json (p. ej. la puerta del castillo en el HUB). */
+    public function add(string $world, string $id, string $name, int $x, int $z, string $dest): void {
+        $this->portals[] = ["world" => $world, "id" => $id, "name" => $name, "x" => $x, "z" => $z, "dest" => $dest, "dname" => $name];
+    }
+
     public function count(): int {
         return count($this->portals);
     }

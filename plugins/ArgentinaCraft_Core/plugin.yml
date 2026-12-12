@@ -52,6 +52,10 @@ commands:
     description: "Ir al mundo libre (construir)"
     usage: "/libre"
     permission: argentinacraft.free
+  castillo:
+    description: "Ir al Castillo y las Minas"
+    usage: "/castillo"
+    permission: argentinacraft.menu
   guia:
     description: "Hablar con el guía cercano"
     usage: "/guia"
@@ -68,6 +72,22 @@ commands:
   acprobe:
     description: "Consulta un bloque (verificación de construcciones)"
     usage: "/acprobe <mundo> <x> <y> <z>"
+    permission: argentinacraft.admin
+  actienda:
+    description: "Prueba de la tienda (artículos y mascotas)"
+    usage: "/actienda <armar|mascotas|vivas>"
+    permission: argentinacraft.admin
+  acdesafios:
+    description: "Prueba de los desafíos del día"
+    usage: "/acdesafios"
+    permission: argentinacraft.admin
+  accatacumbas:
+    description: "Prueba de las Catacumbas (salas, monstruos y rejas)"
+    usage: "/accatacumbas <sala> <pelear|herir|ganar|estado>"
+    permission: argentinacraft.admin
+  acmazmorra:
+    description: "Prueba de las mazmorras de las provincias"
+    usage: "/acmazmorra <provincia> <sala> <pelear|herir|ganar|estado>"
     permission: argentinacraft.admin
 
 permissions:

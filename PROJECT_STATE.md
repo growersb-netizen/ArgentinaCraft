@@ -3,6 +3,7 @@
 **Estado real: pre-alfa. NO está en producción. El motor arranca y responde por red (verificado); falta contenido, lógica del plugin y prueba con cliente real.**
 
 ## Hecho en esta etapa
+- 2026-12-12: texturas Faithful 64x en el servidor (`scripts/textures.sh`, instaladas por `update-engine.sh`; créditos en `CREDITS.md`). Probado: el motor carga el paquete sin errores.
 - Motor elegido (provisional): Axolotl-PM 5.52.1 → docs/decisions/0001-motor.md
 - Repo reestructurado: `content/` (JSON de diseño), `scripts/` (install/start/backup/health/build-plugin), `deployment/systemd/`, `server/` (config real del motor), `legacy/bds-reference/` (BP y config BDS, aislados).
 - Plugin empaquetable como PHAR (`scripts/build-plugin.sh`, probado: genera el PHAR con plugin.yml, config.yml y Main.php). Config movida a `resources/`.
@@ -48,3 +49,65 @@ Hechos verificados:
 - Referencia local (mismo PHP pmmp 8.3, mismo phar): sin extensión `webrtc`; el motor avisa que NetherNet no está disponible y que RakNet está obsoleto; transporte por defecto `nethernet,raknet`, por lo que solo RakNet queda activo.
 Sin verificar: el VPS real (proceso, PHP, logs de 00:12:58Z y 01:58:05Z) — se revisa con `scripts/diag.sh a|b`; etapa del handshake — `scripts/diag.sh c`.
 Reglas del bloqueo: no desactivar auth, no abrir puertos a ciegas, no tocar mundos; no dar AC-15 por resuelto hasta que Noah entre desde su dispositivo.
+
+## Actualización del motor a 26.70 (2026-12-12)
+- Causa: Bedrock 26.70 salió el 2026-12-08; el VPS corría Axolotl-PM 5.52.0 (solo 26.60), así que el celular y la PC de Noah ya no entraban.
+- Arreglo: Axolotl-PM 5.53.0 (tag 5.53.0, SHA-256 `b10e85ef…4b36`), fijado en `scripts/engine.env` a la URL del tag (ya no `latest`).
+- Verificado localmente (mismo PHP pmmp 8.3): arranca como `versión de servidor v26.70`, `tests/smoke_autobuild.sh` AUTOBUILD OK, unit/quest/kart OK.
+- `scripts/update-engine.sh` probado en simulación (5.52.0 → 5.53.0 con mundos existentes, y vuelta atrás). Falta: correrlo en el VPS y confirmar entrada real de Noah.
+
+## Piloto: El Castillo y las Minas (2026-12-12)
+- `Build/Castle.php` + mundo `castillo`; paseo `mina` en `AdventureRides`/`AdventureSites`; menú, `/castillo` y carteles en `Main.php`.
+- Verificado local: se construye solo (75.215 bloques en ~2 s), 15 carteles puestos, no reconstruye al reiniciar
+  (`tests/smoke_castle.sh` CASTILLO OK), unit/quest/kart OK. Update simulado: instala motor + plugin, no-op si está al día,
+  vuelta atrás completa (motor, plugin y código) si no arranca bien.
+- Aplicado en el VPS el 2026-12-12 y Noah lo recorrió (pidió arreglar el pozo y que no se muera de hambre: hecho).
+
+## Centro de Buenos Aires, primera tanda (2026-12-12)
+- `Build/BaKit|BaPlaza|BaAvenida|BaColon|BuenosAiresCity.php`; `refreshBuenosAiresCity()` en `Main.php` (meta `ba-ciudad:v1`),
+  se arma después de iluminación, interiores y circuito; no pisa carteles existentes ni la zona de llegada (x -8..8, z 6..19).
+- Verificado local sobre el mundo ya construido: 444.219 bloques, 18/18 carteles, no reconstruye al reiniciar
+  (`tests/smoke_ba_city.sh` CENTRO OK); revisión de trampas 0 trabados (castillo, puerta del HUB y Buenos Aires).
+- Hambre apagada fuera de la reserva de supervivencia (`applyMode`).
+- Aplicado en el VPS el 2026-12-12 (junto con las texturas Faithful 64x).
+
+## Buenos Aires segunda tanda: Corrientes y Planetario (2026-12-12)
+- `Build/BaFont|BaLot|BaCorrientes|BaPlanetario|BaSegundaTanda|BaStaffTalk.php`; `refreshBaSegundaTanda()` y
+  `refreshBaStaff()` en `Main.php` (meta `ba-corrientes:v2`). Rehace la Corrientes vieja (x 42..201) y suma el Planetario
+  con el parque de Palermo (x 203..300). Saca los carteles viejos de esa zona y deja los de afuera.
+- 13 lotes en Corrientes (Güerrín, La Ideal con milonga, Café La Paz, Gran Rex, San Martín con torre de 5 pisos, Ópera,
+  Astral, Lola Membrives, librerías, disquería, kiosco, paseo), 15 personajes que hablan y dan cosas, 8 peatones.
+- Verificado local: 895.143 bloques, 21/21 carteles, 15 personajes, no reconstruye al reiniciar
+  (`tests/smoke_ba_corrientes.sh` CORRIENTES OK); trampas 0 trabados y 16 lugares clave alcanzables.
+- Aplicado en el VPS (2026-12-12).
+
+## Las Catacumbas (2026-12-12)
+- Noah se aburría a los 2-3 minutos; Rodri eligió «Pelear». Mazmorra de 7 salas debajo del castillo con monstruos,
+  trampas, jefe final y premio (ver CHANGELOG). Revisión de trampas OK y `tests/smoke_catacumbas.sh` OK en runtime/.
+- No probado con un jugador real: cuánto pegan y cuánto aguantan los monstruos. Si es muy difícil o muy fácil para Noah,
+  se ajustan HP/DAMAGE en `Entity/Monster.php`.
+- Aplicado en el VPS (2026-12-12), aprobado por Rodri.
+
+## Tienda con armas, armaduras y mascotas (2026-12-12)
+- Rodri pidió las 3 ideas (gastar monedas, desafíos diarios, más mazmorras) y terminar Córdoba, Mendoza y Misiones.
+  Orden: tienda → desafíos diarios → provincias completas, cada una con su mazmorra.
+- Tienda lista: `tests/smoke_tienda.sh` TIENDA OK. No probado con un jugador real (cómo se ven las mascotas en el celular).
+- Aplicado en el VPS (2026-12-12).
+
+## Desafíos del día (2026-12-12)
+- 3 desafíos por jugador por día con monedas, premio extra por hacer los 3 y por días seguidos (ver CHANGELOG).
+- `tests/unit_test.php` UNIT OK y `tests/smoke_desafios.sh` DESAFIOS OK; tienda y Catacumbas se volvieron a probar OK.
+- Falta: aplicarlo en el VPS. Después: Córdoba, Mendoza y Misiones completas, cada una con su mazmorra y jefe.
+
+## Córdoba completa (2026-12-12)
+- Sierras, centro histórico, Carlos Paz con Reloj Cucú y dique, y la mazmorra de las Grutas de Ongamira con su jefe.
+- Se construye sola una vez (`cordoba-completa:v1`). 21 carteles, 9 personajes + El Baqueano.
+- Verificado: `smoke_cordoba.sh`, `trap_check.py` (0 trabados), unit, quest, catacumbas, desafíos y tienda.
+- Pendiente: Misiones con el mismo esquema (`PROVINCE_CITIES` en Main.php).
+
+## Mendoza completa (2026-12-12)
+- Aconcagua con sendero y Plaza de Mulas, bodega con cava y viñedos, centro (Plaza Independencia, Teatro, peatonal,
+  Plaza España), Parque San Martín con Teatro Griego y Cerro de la Gloria, y la mazmorra Minas de Paramillos.
+- Se construye sola una vez (`mendoza-completa:v1`). 17 carteles, 10 personajes + El Minero Viejo.
+- Verificado: `smoke_mendoza.sh`, `trap_check.py` (0 trabados), unit, quest y `smoke_cordoba.sh`.
+- Pendiente: Misiones.

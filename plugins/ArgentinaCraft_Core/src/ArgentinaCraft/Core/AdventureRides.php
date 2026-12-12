@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace ArgentinaCraft\Core;
 
 use ArgentinaCraft\Core\Build\AdventureSites;
+use ArgentinaCraft\Core\Build\Castle;
 use ArgentinaCraft\Core\Entity\AttractionActor;
 use ArgentinaCraft\Core\Entity\Kart;
 use pocketmine\entity\Location;
@@ -17,8 +18,15 @@ use pocketmine\world\sound\GhastSound;
 
 final class AdventureRides {
 
+    /** @var (\Closure(Player, string): void)|null avisa a los desafíos del día que alguien se subió a un juego */
+    public ?\Closure $onStart = null;
+
     /** @var array<int, array> */
     private array $sessions = [];
+
+    public function riding(Player $player): bool {
+        return isset($this->sessions[$player->getId()]);
+    }
 
     public function start(Player $player, string $ride): void {
         if (isset($this->sessions[$player->getId()])) {
@@ -50,6 +58,9 @@ final class AdventureRides {
             $actor->setNameTagAlwaysVisible($ride === "kart" && $i > 0);
             $actor->spawnToAll();
             $actors[] = $actor;
+        }
+        if ($this->onStart !== null) {
+            ($this->onStart)($player, $ride);
         }
         $this->sessions[$player->getId()] = [
             "player" => $player, "world" => $world, "ride" => $ride, "route" => $route, "actors" => $actors,
@@ -235,6 +246,11 @@ final class AdventureRides {
         }
         if ($return && $player->isConnected() && $player->getWorld() === $session["world"]) {
             $world = $session["world"];
+            if ($session["ride"] === Castle::RIDE) {
+                [$x,$dy,$z] = Castle::RIDE_RETURN;
+                $player->teleport(new Location($x+0.5,$world->getSpawnLocation()->getFloorY()+$dy,$z+0.5,$world,0,0));
+                return;
+            }
             [$x,$z] = AdventureSites::BOARDS[$session["ride"]];
             $player->teleport(new Location($x+0.5,$world->getSpawnLocation()->getFloorY(),$z-0.5,$world,0,0));
         }
