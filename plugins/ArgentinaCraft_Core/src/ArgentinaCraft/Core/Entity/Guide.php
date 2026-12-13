@@ -19,6 +19,9 @@ final class Guide extends Human implements NeverSavedWithChunkEntity {
 
     /** @var array<int, float> */
     private array $lastTalk = [];
+    /** @var (\Closure(Player, string): void)|null avisa a los desafíos del día que alguien charló con este personaje */
+    public static ?\Closure $onTalk = null;
+    private string $guideId;
 
     public function __construct(
         Location $location,
@@ -27,6 +30,7 @@ final class Guide extends Human implements NeverSavedWithChunkEntity {
         string $uniform,
         private \Closure $dialogue,
     ) {
+        $this->guideId = $id;
         parent::__construct($location, new Skin("argentinacraft:" . $id, self::skinData($uniform)));
         $this->setNameTag($name);
         $this->setNameTagAlwaysVisible();
@@ -62,6 +66,9 @@ final class Guide extends Human implements NeverSavedWithChunkEntity {
         }
         $this->lastTalk[$id] = $now;
         ($this->dialogue)($player);
+        if (self::$onTalk !== null) {
+            (self::$onTalk)($player, $this->guideId);
+        }
         return true;
     }
 

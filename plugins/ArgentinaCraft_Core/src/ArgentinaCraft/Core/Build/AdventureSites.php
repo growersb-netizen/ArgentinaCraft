@@ -130,11 +130,12 @@ final class AdventureSites {
             "ghost" => self::line([[269,1,7],[269,1,16],[282,1,16],[282,1,23],[297,1,23],[297,1,29],[280,1,29],[280,1,7]]),
             "wheel" => self::circle(257,12,49,10,true),
             "carousel" => self::circle(282,1,45,5,false),
+            "mina" => Castle::rideRoute(),
             "kart" => self::line([[235,1,63],[297,1,63],[303,1,69],[303,1,82],[297,1,88],[239,1,88],[233,1,82],[233,1,66],[235,1,63]]),
         };
     }
 
-    private static function line(array $corners): array {
+    public static function line(array $corners): array {
         $points = [array_shift($corners)];
         foreach ($corners as $end) {
             [$x,$y,$z] = $points[array_key_last($points)];

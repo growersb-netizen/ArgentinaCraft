@@ -20,12 +20,174 @@
   },
   "shop_items": [
     {
+      "id": "espada_diamante",
+      "category": "armas",
+      "name": "§bEspada de Diamante",
+      "description": "Pega más fuerte que la del guardia",
+      "cost": 150,
+      "type": "gear",
+      "item": "minecraft:diamond_sword",
+      "enchant": {
+        "sharpness": 2
+      }
+    },
+    {
+      "id": "arco_cazador",
+      "category": "armas",
+      "name": "§aArco del Cazador",
+      "description": "Flechas que no se gastan y pegan fuerte",
+      "cost": 200,
+      "type": "gear",
+      "item": "minecraft:bow",
+      "enchant": {
+        "power": 3,
+        "infinity": 1
+      }
+    },
+    {
+      "id": "hacha_guerra",
+      "category": "armas",
+      "name": "§bHacha de Guerra",
+      "description": "Lenta pero tremenda",
+      "cost": 250,
+      "type": "gear",
+      "item": "minecraft:diamond_axe",
+      "enchant": {
+        "sharpness": 3
+      }
+    },
+    {
+      "id": "espada_netherita",
+      "category": "armas",
+      "name": "§5Espada de Netherita",
+      "description": "La mejor espada: prende fuego a los monstruos",
+      "cost": 450,
+      "type": "gear",
+      "item": "minecraft:netherite_sword",
+      "enchant": {
+        "sharpness": 4,
+        "fire_aspect": 2
+      }
+    },
+    {
+      "id": "armadura_cota",
+      "category": "armaduras",
+      "name": "§7Armadura de Malla",
+      "description": "Casco, pechera, pantalón y botas",
+      "cost": 120,
+      "type": "gear",
+      "items": [
+        "minecraft:chainmail_helmet",
+        "minecraft:chainmail_chestplate",
+        "minecraft:chainmail_leggings",
+        "minecraft:chainmail_boots"
+      ],
+      "enchant": {
+        "protection": 1
+      }
+    },
+    {
+      "id": "armadura_diamante",
+      "category": "armaduras",
+      "name": "§bArmadura de Diamante",
+      "description": "Las 4 piezas, con protección",
+      "cost": 350,
+      "type": "gear",
+      "items": [
+        "minecraft:diamond_helmet",
+        "minecraft:diamond_chestplate",
+        "minecraft:diamond_leggings",
+        "minecraft:diamond_boots"
+      ],
+      "enchant": {
+        "protection": 2
+      }
+    },
+    {
+      "id": "armadura_netherita",
+      "category": "armaduras",
+      "name": "§5Armadura de Netherita",
+      "description": "La más fuerte de todas",
+      "cost": 700,
+      "type": "gear",
+      "items": [
+        "minecraft:netherite_helmet",
+        "minecraft:netherite_chestplate",
+        "minecraft:netherite_leggings",
+        "minecraft:netherite_boots"
+      ],
+      "enchant": {
+        "protection": 4
+      }
+    },
+    {
+      "id": "mascota_perro",
+      "category": "mascotas",
+      "name": "§fPerro",
+      "description": "Firulais te sigue a todos lados",
+      "cost": 100,
+      "type": "pet",
+      "pet": "perro",
+      "pet_name": "Firulais"
+    },
+    {
+      "id": "mascota_gato",
+      "category": "mascotas",
+      "name": "§fGato",
+      "description": "Michi te acompaña",
+      "cost": 100,
+      "type": "pet",
+      "pet": "gato",
+      "pet_name": "Michi"
+    },
+    {
+      "id": "mascota_zorro",
+      "category": "mascotas",
+      "name": "§6Zorro",
+      "description": "Colorado, el zorro de la Patagonia",
+      "cost": 150,
+      "type": "pet",
+      "pet": "zorro",
+      "pet_name": "Colorado"
+    },
+    {
+      "id": "mascota_loro",
+      "category": "mascotas",
+      "name": "§aLoro",
+      "description": "Pancho vuela al lado tuyo",
+      "cost": 150,
+      "type": "pet",
+      "pet": "loro",
+      "pet_name": "Pancho"
+    },
+    {
+      "id": "mascota_panda",
+      "category": "mascotas",
+      "name": "§fPanda",
+      "description": "Bambú, grandote y tranquilo",
+      "cost": 250,
+      "type": "pet",
+      "pet": "panda",
+      "pet_name": "Bambú"
+    },
+    {
+      "id": "mascota_hada",
+      "category": "mascotas",
+      "name": "§bHada",
+      "description": "Lucecita, un hada azul que vuela",
+      "cost": 300,
+      "type": "pet",
+      "pet": "hada",
+      "pet_name": "Lucecita"
+    },
+    {
       "id": "tourist_hat",
       "name": "§eSombrero Turístico",
       "description": "El sombrero de todo buen explorador",
       "cost": 100,
       "type": "cosmetic",
-      "item": "minecraft:leather_helmet"
+      "item": "minecraft:leather_helmet",
+      "category": "lucir"
     },
     {
       "id": "passport_gold",
@@ -33,7 +195,8 @@
       "description": "Una versión especial de tu pasaporte",
       "cost": 300,
       "type": "cosmetic",
-      "item": "minecraft:book"
+      "item": "minecraft:book",
+      "category": "lucir"
     },
     {
       "id": "tango_cape",
@@ -41,7 +204,8 @@
       "description": "La elegancia del tango porteño",
       "cost": 500,
       "type": "cosmetic",
-      "item": "minecraft:leather_chestplate"
+      "item": "minecraft:leather_chestplate",
+      "category": "lucir"
     },
     {
       "id": "explorer_title",
@@ -49,11 +213,30 @@
       "description": "Mostrá tu amor por Argentina",
       "cost": 200,
       "type": "title",
-      "title_text": "§6Explorador Argentino"
+      "title_text": "§6Explorador Argentino",
+      "category": "lucir"
     }
   ],
   "anti_pay_to_win": {
     "enabled": true,
-    "note": "Solo cosméticos disponibles en la tienda. Sin ventajas de combate o gameplay."
-  }
+    "note": "Las monedas no se compran con plata: solo se ganan jugando (misiones, lugares, Catacumbas, desafíos). Por eso la tienda puede vender armas y armaduras."
+  },
+  "categories": [
+    {
+      "id": "armas",
+      "name": "Armas"
+    },
+    {
+      "id": "armaduras",
+      "name": "Armaduras"
+    },
+    {
+      "id": "mascotas",
+      "name": "Mascotas"
+    },
+    {
+      "id": "lucir",
+      "name": "Para lucir"
+    }
+  ]
 }
