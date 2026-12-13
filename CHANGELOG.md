@@ -2,6 +2,12 @@
 
 ## Sin publicar (pre-V1.0)
 
+### Arreglo: el Botón Misterioso tiraba abajo el servidor (2026-12-13)
+- El botón de "¡Una torta!" usaba `VanillaItems::CAKE()`, que no existe en el motor: al tocarlo se caía todo el
+  servidor (Noah veía "server closed"; el servicio vuelve solo a los ~2 minutos). Ahora usa `VanillaBlocks::CAKE()->asItem()`.
+- Nuevo `tests/check_engine_calls.php`: revisa que cada llamada estática a clases del motor exista (este error
+  pasa el chequeo de sintaxis). Revisó 4058 llamadas: no hay otra rota.
+
 ### La Isla de los Desafíos (2026-12-13)
 - Mundo nuevo `isla` (`Build/IslaDesafios.php`, `isla:v1`, ~75 mil bloques), se arma solo una vez. Pruebas estilo
   programa de desafíos, todas originales:

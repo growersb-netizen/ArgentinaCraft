@@ -600,7 +600,7 @@ final class ShowGame {
             4 => $effects->add(new EffectInstance(VanillaEffects::SLOWNESS(), 100, 1, false)),
             5 => $effects->add(new EffectInstance(VanillaEffects::JUMP_BOOST(), 200, 2, false)),
             6 => $player->getInventory()->addItem(VanillaItems::COOKIE()->setCount(3)),
-            7 => $player->getInventory()->addItem(VanillaItems::CAKE()),
+            7 => $player->getInventory()->addItem(V::CAKE()->asItem()),
             8 => $this->confetti($world, $player->getPosition()),
             9 => $this->send($player, I::CAGE_SPOT[0] + 0.5, $g + 1, I::CAGE_SPOT[1] + 0.5, I::CAGE_SPOT[2]),
             default => null,
