@@ -89,6 +89,10 @@ commands:
     description: "Prueba de las mazmorras de las provincias"
     usage: "/acmazmorra <provincia> <sala> <pelear|herir|ganar|estado>"
     permission: argentinacraft.admin
+  acisla:
+    description: "Prueba de los juegos de la Isla de los Desafíos"
+    usage: "/acisla <piso COLOR|piso todo|abrir|estado>"
+    permission: argentinacraft.admin
 
 permissions:
   argentinacraft.teleport.hub:

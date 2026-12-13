@@ -2,6 +2,23 @@
 
 ## Sin publicar (pre-V1.0)
 
+### La Isla de los Desafíos (2026-12-13)
+- Mundo nuevo `isla` (`Build/IslaDesafios.php`, `isla:v1`, ~75 mil bloques), se arma solo una vez. Pruebas estilo
+  programa de desafíos, todas originales:
+  - Plaza con trofeo gigante, escenario con pantalla, Rulo el presentador (explica cada prueba) y la Bóveda del Millón
+    (se abre con las 6 medallas: 300 monedas, lingotes, diamantes, esmeraldas).
+  - Torre Arcoíris: 40 escalones en espiral sobre una pileta, 3 descansos, la cima con faro y trofeo.
+  - Fiesta de Colores: piso de 25 baldosas, 10 rondas cada vez más rápidas, varios jugadores a la vez.
+  - El Laberinto: 13x13 celdas de seto, con tiempo y récord por jugador.
+  - El Botón Misterioso: 15 botones, 1 gana; los demás lanzan, ciegan, dan velocidad, galletitas o te encierran.
+  - La Gran Fuga: celda con pared rajada, túnel, cuarto del guardia con llavero, patio con reja y zona de libertad.
+  - El Coliseo (`Build/ColiseoZombis.php`): 3 rondas y la Gran Final contra el Zombi Gigante (`Entity/Monster.php`),
+    tribunas, el Entrenador y la Sala de los Campeones.
+- `ShowGame.php`: la lógica de las pruebas y las medallas (`isla:medalla:*`). Portal dorado al sudeste del HUB
+  (`isla:hub-gate:v1`) y opción en el menú. Comando de prueba `/acisla`.
+- Verificado: `smoke_isla.sh`, `trap_check.py` (0 trabados; la celda, la jaula y la bóveda tienen cartel de salida),
+  unit y quest.
+
 ### Misiones completa con la mazmorra de las Cuevas del Pombero (2026-12-12)
 - `Build/MisionesCiudad.php` (`misiones-completa:v1`, ~125 mil bloques) se arma sola una vez sobre la provincia base:
   - `MisionesCataratas`: herradura de saltos con la Garganta del Diablo, paseo inferior, paseo superior con escalera,

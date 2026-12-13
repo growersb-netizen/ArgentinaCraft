@@ -73,6 +73,7 @@ abstract class Monster extends Living implements NeverSavedWithChunkEntity {
             "gigante" => new SnowGiant($location, $room, $arena),
             "ahogado" => new CatDrowned($location, $room, $arena),
             "pombero" => new Pombero($location, $room, $arena),
+            "zombigigante" => new ZombiGigante($location, $room, $arena),
         };
     }
 
@@ -445,4 +446,22 @@ final class Pombero extends Boss {
     public static function getNetworkTypeId(): string { return EntityIds::VINDICATOR; }
 
     protected function heldItem(): ?Item { return VanillaItems::STICK(); }
+}
+
+final class ZombiGigante extends Boss {
+    public const MAX = 240;
+    protected const HP = self::MAX;
+    protected const SPEED = 0.1;
+    protected const DAMAGE = 5.0;
+    protected const ATTACK_TICKS = 28;
+    protected const KNOCKBACK = 1.1;
+    protected const SIGHT = 34.0;
+    protected const HEIGHT = 1.95;
+    protected const WIDTH = 0.6;
+    protected const SCALE = 2.6;
+    protected const NAME = "El Zombi Gigante";
+
+    public static function getNetworkTypeId(): string { return EntityIds::ZOMBIE; }
+
+    protected function heldItem(): ?Item { return VanillaItems::GOLDEN_SHOVEL(); }
 }

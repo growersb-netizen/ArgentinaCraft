@@ -74,6 +74,12 @@ $gen = match ($what) {
         if (isset($cfg["circuit"])) yield from \ArgentinaCraft\Core\Build\Circuit::ops(3, $cfg["circuit"]);
         yield from \ArgentinaCraft\Core\Build\MendozaCiudad::ops(3);
     })(),
+    // la Isla de los Desafíos, con las rejas del Coliseo abiertas (como cuando ganaste cada ronda)
+    "isla" => (static function (): \Generator {
+        yield from \ArgentinaCraft\Core\Build\IslaDesafios::ops(63);
+        yield from \ArgentinaCraft\Core\Build\ColiseoZombis::ops(63, true);
+    })(),
+    "islagate" => \ArgentinaCraft\Core\Build\IslaDesafios::hubGateOps(3),
     "misiones" => (static function () use ($src): \Generator {
         $cfg = json_decode(file_get_contents(dirname($src, 3) . "/content/worlds/layout.json"), true);
         $cfg = $cfg["worlds"]["misiones"] ?? $cfg["misiones"];

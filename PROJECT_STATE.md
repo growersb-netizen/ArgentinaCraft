@@ -119,3 +119,10 @@ Reglas del bloqueo: no desactivar auth, no abrir puertos a ciegas, no tocar mund
 - Verificado: `smoke_misiones.sh`, `trap_check.py` (0 trabados), unit, quest, Mendoza y Córdoba.
 - Texturas: siguen las Faithful 64x; las rosas/negras en el celular se arreglaron borrando los datos en caché.
 - Pendiente: aplicarlo en el VPS.
+
+## La Isla de los Desafíos (2026-12-13)
+- Mundo `isla` con 6 pruebas (Torre Arcoíris, Fiesta de Colores, Laberinto, Botón Misterioso, Gran Fuga, Coliseo con el
+  Zombi Gigante), medallas y la Bóveda del Millón. Portal dorado al sudeste del HUB.
+- Se construye sola una vez (`isla:v1`, `isla:hub-gate:v1`). 26 carteles, Rulo + el Entrenador.
+- Verificado: `smoke_isla.sh`, `trap_check.py` (0 trabados), unit, quest.
+- Pendiente: aplicarlo en el VPS.

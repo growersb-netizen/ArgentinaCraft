@@ -55,6 +55,8 @@ use ArgentinaCraft\Core\Build\Bombonera;
 use ArgentinaCraft\Core\Build\AdventureSites;
 use ArgentinaCraft\Core\Build\Castle;
 use ArgentinaCraft\Core\Build\Catacumbas;
+use ArgentinaCraft\Core\Build\IslaDesafios;
+use ArgentinaCraft\Core\Build\ColiseoZombis;
 use ArgentinaCraft\Core\Build\CordobaCiudad;
 use ArgentinaCraft\Core\Build\CordobaTalk;
 use ArgentinaCraft\Core\Build\MendozaCiudad;
@@ -115,6 +117,9 @@ class Main extends PluginBase implements Listener {
     private bool $city2Building = false;
     private ?StadiumGame $stadium = null;
     private ?DungeonGame $catacumbas = null;
+    private ?ShowGame $show = null;
+    private bool $islaBuilding = false;
+    private bool $islaGateBuilding = false;
     private bool $catacumbasBuilding = false;
     /** Ciudades completas de las provincias, cada una con su mazmorra. */
     private const PROVINCE_CITIES = [CordobaCiudad::class, MendozaCiudad::class, MisionesCiudad::class];
@@ -177,6 +182,7 @@ class Main extends PluginBase implements Listener {
             $this->layout = $layout;
             $this->portals = new PortalManager($layout);
             $this->portals->add("hub", "castillo", "El Castillo y las Minas", Castle::HUB_PAD[0], Castle::HUB_PAD[1], Castle::WORLD);
+            $this->portals->add("hub", "isla", "La Isla de los Desafíos", IslaDesafios::HUB_PAD[0], IslaDesafios::HUB_PAD[1], IslaDesafios::WORLD);
         }
 
         @mkdir($this->getDataFolder(), 0755, true);
@@ -200,6 +206,17 @@ class Main extends PluginBase implements Listener {
                 fn(Player $player) => $this->leaveProvinceDungeon($player, $plan),
                 fn(Player $player) => $this->openShop($player, "armas"), $plan);
         }
+        $this->show = new ShowGame($this->db,
+            fn(Player $player) => $this->celebrateDiscovery($player),
+            fn(Player $player) => $this->teleportToHub($player));
+        $this->provinceDungeons[IslaDesafios::WORLD] = new DungeonGame($this, $this->db,
+            function (Player $player): void {
+                $this->celebrateDiscovery($player);
+                $this->show?->coliseoWon($player);
+            },
+            fn(Player $player) => $this->leaveProvinceDungeon($player, ColiseoZombis::class),
+            fn(Player $player) => $this->openShop($player, "armas"), ColiseoZombis::class);
+        $this->getScheduler()->scheduleRepeatingTask(new \pocketmine\scheduler\ClosureTask(fn() => $this->show?->tick()), 5);
         $this->pets = new Pets($this->db);
         $this->challenges = new DailyChallenges($this->db,
             fn(Player $player): ?string => $this->pets?->active($player),
@@ -223,6 +240,7 @@ class Main extends PluginBase implements Listener {
         $this->getLogger()->info("Modelos de construcción: " . count($this->models));
         $this->ensureWorld("libre");
         $this->ensureWorld(Castle::WORLD, Castle::PRESET);
+        $this->ensureWorld(IslaDesafios::WORLD, IslaDesafios::PRESET);
         $this->rides = new AdventureRides();
         $this->rides->onStart = fn(Player $player, string $ride) => $this->challenges?->record($player, "juego");
         $this->getScheduler()->scheduleRepeatingTask(new \pocketmine\scheduler\ClosureTask($this->rides->tick(...)), 2);
@@ -250,6 +268,9 @@ class Main extends PluginBase implements Listener {
             $this->refreshCatacumbasStaff(true);
             $this->refreshProvinceCities();
             $this->refreshProvinceStaff(true);
+            $this->refreshIsla();
+            $this->refreshIslaGate();
+            $this->refreshIslaStaff(true);
         }), 20);
         $this->getScheduler()->scheduleRepeatingTask(new \pocketmine\scheduler\ClosureTask(function (): void {
             $this->refreshGuides();
@@ -274,6 +295,9 @@ class Main extends PluginBase implements Listener {
             $this->refreshCatacumbasStaff();
             $this->refreshProvinceCities();
             $this->refreshProvinceStaff();
+            $this->refreshIsla();
+            $this->refreshIslaGate();
+            $this->refreshIslaStaff();
         }), 40);
         $this->getLogger()->info("ArgentinaCraft Core listo. Portales: " . ($this->portals?->count() ?? 0) . ", provincias: " . count(self::PROVINCES));
     }
@@ -462,6 +486,7 @@ class Main extends PluginBase implements Listener {
         $this->pets?->remove($event->getPlayer());
         $this->challenges?->forget($event->getPlayer());
         $this->portals?->forget($event->getPlayer());
+        $this->show?->quit($event->getPlayer());
         foreach ($this->guides as $guide) {
             $guide->forget($event->getPlayer());
         }
@@ -515,6 +540,7 @@ class Main extends PluginBase implements Listener {
             $player->sendTip($this->inReserve($to) ? "Supervivencia · recolectá y construí" : "Zona turística protegida");
         }
         $this->advanceCircuit($player, $to);
+        $this->show?->move($player, $to);
         $this->checkPortal($player, $to);
     }
 
@@ -629,6 +655,9 @@ class Main extends PluginBase implements Listener {
         if ($e->getAction() === PlayerInteractEvent::RIGHT_CLICK_BLOCK
             && $this->interactAdventureSite($player, $p)) {
             $e->cancel();
+            return;
+        }
+        if ($name === IslaDesafios::WORLD && $this->show?->interact($e) === true) {
             return;
         }
         $tile = $world->getTile($p);
@@ -2071,6 +2100,147 @@ class Main extends PluginBase implements Listener {
         }
     }
 
+    /** La Isla de los Desafíos: se arma una sola vez. */
+    private function refreshIsla(): void {
+        if ($this->db === null || $this->islaBuilding || $this->db->getMeta(IslaDesafios::META) === "ready") {
+            return;
+        }
+        $world = $this->getServer()->getWorldManager()->getWorldByName(IslaDesafios::WORLD);
+        if ($world === null) {
+            return;
+        }
+        $this->islaBuilding = true;
+        $this->getLogger()->info("La Isla de los Desafíos: empezando la construcción");
+        BuildRunner::start($this, $world, IslaDesafios::BOUNDS, IslaDesafios::ops(...),
+            function (bool $ok, string $reason) use ($world): void {
+                $this->islaBuilding = false;
+                if (!$ok) {
+                    $this->getLogger()->error("La Isla de los Desafíos: " . $reason);
+                    return;
+                }
+                // el piso de la plaza (dos pasos al norte del punto de llegada, donde no hay nada encima)
+                $ground = $world->getHighestBlockAt(IslaDesafios::SPAWN[0], IslaDesafios::SPAWN[1] - 2) ?? 63;
+                $world->setSpawnLocation(new Vector3(IslaDesafios::SPAWN[0] + 0.5, $ground + 1, IslaDesafios::SPAWN[1] + 0.5));
+                $signs = [];
+                foreach (IslaDesafios::SIGNS as [$x, $dy, $z, $title, $detail]) {
+                    $signs[] = [$x, $ground + 1 + $dy, $z, $title, $detail];
+                }
+                foreach (ColiseoZombis::signs($ground) as $s) {
+                    $signs[] = array_slice($s, 0, 5);
+                }
+                $placed = 0;
+                foreach ($signs as [$x, $y, $z, $title, $detail]) {
+                    if (Wayfinding::placeSign($world, $x, $y, $z, $title, $detail)) {
+                        $placed++;
+                    } else {
+                        $this->getLogger()->warning("La Isla de los Desafíos: no pude poner el cartel de " . $title . " en " . $x . "," . $z);
+                    }
+                }
+                $world->save(true);
+                $this->db?->setMeta(IslaDesafios::META, "ready");
+                $this->getLogger()->info("La Isla de los Desafíos: lista, " . $placed . "/" . count($signs) . " carteles (" . $reason . ")");
+                $this->refreshIslaStaff(true);
+            }, 2500);
+    }
+
+    private function refreshIslaGate(): void {
+        if ($this->db === null || $this->islaGateBuilding || $this->db->getMeta(IslaDesafios::HUB_META) === "ready"
+            || $this->db->getMeta("built:hub") === null) {
+            return;
+        }
+        $world = $this->getServer()->getWorldManager()->getWorldByName("hub");
+        if ($world === null) {
+            return;
+        }
+        $this->islaGateBuilding = true;
+        BuildRunner::start($this, $world, IslaDesafios::HUB_BOUNDS, IslaDesafios::hubGateOps(...),
+            function (bool $ok, string $reason) use ($world): void {
+                $this->islaGateBuilding = false;
+                if (!$ok) {
+                    $this->getLogger()->error("Portal de la isla en el HUB: " . $reason);
+                    return;
+                }
+                $y = $world->getSpawnLocation()->getFloorY();
+                foreach (IslaDesafios::HUB_SIGNS as [$x, $z, $title, $detail]) {
+                    if (!Wayfinding::placeSign($world, $x, $y, $z, $title, $detail)) {
+                        $this->getLogger()->warning("Portal de la isla: no pude poner el cartel en " . $x . "," . $z);
+                    }
+                }
+                $world->save(true);
+                $this->db?->setMeta(IslaDesafios::HUB_META, "ready");
+                $this->getLogger()->info("Portal de la isla en el HUB: listo (" . $reason . ")");
+            }, 2500);
+    }
+
+    /** Rulo, el presentador, en el escenario; y el Entrenador del Coliseo. */
+    private function refreshIslaStaff(bool $load = false): void {
+        if ($this->db?->getMeta(IslaDesafios::META) !== "ready") {
+            return;
+        }
+        $world = $this->getServer()->getWorldManager()->getWorldByName(IslaDesafios::WORLD);
+        if ($world === null) {
+            return;
+        }
+        $air = VanillaBlocks::AIR()->getTypeId();
+        $g = $world->getSpawnLocation()->getFloorY() - 1;
+        $game = $this->provinceDungeons[IslaDesafios::WORLD] ?? null;
+        [$ax, $az, $ayaw] = ColiseoZombis::ARMERO;
+        [$rx, $ry, $rz, $ryaw] = IslaDesafios::PRESENTER;
+        $show = $this->show;
+        $staff = [
+            ["rulo", $rx, $g + $ry, $rz, $ryaw, "Rulo, el presentador", "e53935",
+                static function (Player $player) use ($show): void {
+                    $show?->showHelp($player);
+                }],
+            ["entrenador", $ax, ColiseoZombis::floor($g) + 1, $az, $ayaw, ColiseoZombis::ARMERO_NAME, "8b5a2b",
+                static function (Player $player) use ($game): void {
+                    $game?->armero($player);
+                }],
+        ];
+        $spawned = 0;
+        foreach ($staff as [$id, $x, $y, $z, $yaw, $name, $uniform, $talk]) {
+            $key = IslaDesafios::WORLD . ":" . $id;
+            if (isset($this->guides[$key]) && !$this->guides[$key]->isClosed()) {
+                continue;
+            }
+            if ($load) {
+                $world->loadChunk($x >> 4, $z >> 4);
+            }
+            if (!$world->isChunkLoaded($x >> 4, $z >> 4)
+                || !$world->getBlockAt($x, $y - 1, $z)->isSolid()
+                || $world->getBlockAt($x, $y, $z)->getTypeId() !== $air
+                || $world->getBlockAt($x, $y + 1, $z)->getTypeId() !== $air) {
+                continue;
+            }
+            $guide = new Guide(new Location($x + 0.5, $y, $z + 0.5, $world, $yaw, 0), $key, $name, $uniform, $talk);
+            $this->guides[$key] = $guide;
+            $guide->spawnToAll();
+            $spawned++;
+        }
+        if ($spawned > 0) {
+            $this->getLogger()->info("La Isla de los Desafíos: " . $spawned . " personajes en su puesto");
+        }
+    }
+
+    public function teleportToIsla(Player $player): void {
+        $world = $this->getServer()->getWorldManager()->getWorldByName(IslaDesafios::WORLD);
+        if ($world === null || $this->db?->getMeta(IslaDesafios::META) !== "ready") {
+            $player->sendMessage(TF::YELLOW . "La Isla de los Desafíos todavía se está construyendo. Probá de nuevo en un ratito.");
+            return;
+        }
+        $spawn = $world->getSpawnLocation();
+        if (!$player->teleport(new Location($spawn->x, $spawn->y, $spawn->z, $world, 180, 0))) {
+            $player->sendMessage(TF::YELLOW . "No pudiste viajar en este momento.");
+            return;
+        }
+        $this->applyMode($player);
+        $this->portals?->mark($player, microtime(true));
+        $medals = $this->show?->medalCount($player) ?? 0;
+        $player->sendTitle(TF::GOLD . "Isla de los Desafíos", TF::WHITE . "6 pruebas · 6 medallas · 1 bóveda", 10, 70, 20);
+        $player->sendMessage(TF::GOLD . "¡Bienvenido a la Isla de los Desafíos!" . TF::RESET
+            . " Ganá las 6 pruebas para abrir la Bóveda del Millón. Tenés " . $medals . " de 6 medallas. Hablá con Rulo en el escenario si querés saber cómo se juega.");
+    }
+
     public function teleportToCastle(Player $player): void {
         $world = $this->getServer()->getWorldManager()->getWorldByName(Castle::WORLD);
         if ($world === null || $this->db?->getMeta(Castle::META) !== "ready") {
@@ -2245,6 +2415,8 @@ class Main extends PluginBase implements Listener {
             $this->teleportToHub($player, true);
         } elseif ($portal["dest"] === Castle::WORLD) {
             $this->teleportToCastle($player);
+        } elseif ($portal["dest"] === IslaDesafios::WORLD) {
+            $this->teleportToIsla($player);
         } else {
             $this->teleportToProvince($player, $portal["dest"]);
         }
@@ -2411,6 +2583,11 @@ class Main extends PluginBase implements Listener {
                 $state[] = $room . "=" . $v;
             }
             $sender->sendMessage("catacumbas " . $out . " | " . implode(" ", $state));
+            return true;
+        }
+        if ($cmd === "acisla") {
+            // prueba automática: /acisla <piso COLOR|piso todo|abrir|estado>
+            $sender->sendMessage("isla " . ($this->show?->debugCommand($args) ?? "sin juego"));
             return true;
         }
         if ($cmd === "acmazmorra") {
@@ -2638,8 +2815,8 @@ class Main extends PluginBase implements Listener {
     // ---------------------------------------------------------------- menús (formularios)
 
     private function openMenu(Player $player): void {
-        $actions = ["desafios", "provincias", "pasaporte", "misiones", "fauna", "logros", "tienda", "taller", "supervivencia", "circuitos", "penales", "estadio", "parque", "castillo", "libre", "hub"];
-        $labels  = ["Desafíos de hoy", "Viajar a una provincia", "Mi pasaporte", "Mis misiones", "Bitácora de fauna", "Mis logros", "Tienda", "Taller de construcción", "Supervivencia en provincias", "Circuitos", "Desafío de penales", "Visitar La Bombonera", "Parque de diversiones", "El Castillo y las Minas", "Mundo libre (construir)", "Volver al HUB"];
+        $actions = ["desafios", "provincias", "pasaporte", "misiones", "fauna", "logros", "tienda", "taller", "supervivencia", "circuitos", "penales", "estadio", "parque", "castillo", "isla", "libre", "hub"];
+        $labels  = ["Desafíos de hoy", "Viajar a una provincia", "Mi pasaporte", "Mis misiones", "Bitácora de fauna", "Mis logros", "Tienda", "Taller de construcción", "Supervivencia en provincias", "Circuitos", "Desafío de penales", "Visitar La Bombonera", "Parque de diversiones", "El Castillo y las Minas", "La Isla de los Desafíos", "Mundo libre (construir)", "Volver al HUB"];
         $player->sendForm(new SimpleForm("ArgentinaCraft", "¿Qué querés hacer?", $labels, function (Player $p, int $i) use ($actions): void {
             match ($actions[$i]) {
                 "desafios"   => $this->infoForm($p, "Desafíos de hoy", $this->challenges?->lines($p) ?? []),
@@ -2654,6 +2831,7 @@ class Main extends PluginBase implements Listener {
                 "estadio" => $this->teleportToLandmark($p, "la_bombonera"),
                 "parque" => $this->openAmusementPark($p),
                 "castillo" => $this->teleportToCastle($p),
+                "isla"     => $this->teleportToIsla($p),
                 "circuitos" => $this->openCircuitMap($p),
                 "penales"   => $this->visitPenaltyPitch($p),
                 "libre"      => $this->teleportToFree($p),
